@@ -169,6 +169,8 @@ const showDetailOverviewEl = document.getElementById('showDetailOverview');
 const showDetailCreatorsEl = document.getElementById('showDetailCreators');
 const showDetailPlayBtn = document.getElementById('showDetailPlayBtn');
 const showDetailThemeToggleBtn = document.getElementById('showDetailThemeToggleBtn');
+const THEME_ICON_ON = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>';
+const THEME_ICON_MUTED = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
 const showDetailFilesBtn = document.getElementById('showDetailFilesBtn');
 const showDetailFilesPanel = document.getElementById('showDetailFilesPanel');
 const movieDetailFileInfoEl = document.getElementById('movieDetailFileInfo');
@@ -1773,7 +1775,7 @@ let themeMuted = localStorage.getItem(THEME_MUTED_KEY) === 'true';
 let currentShowThemeUrl = null;
 
 function updateThemeToggleBtn() {
-  showDetailThemeToggleBtn.textContent = themeMuted ? '🔇' : '🔊';
+  showDetailThemeToggleBtn.innerHTML = themeMuted ? THEME_ICON_MUTED : THEME_ICON_ON;
   showDetailThemeToggleBtn.setAttribute('aria-label', themeMuted ? 'Unmute theme music' : 'Mute theme music');
 }
 updateThemeToggleBtn();
