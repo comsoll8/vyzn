@@ -1064,6 +1064,35 @@ function renderShelf(container, title, items, cardBuilder, anchorId) {
   container.appendChild(section);
 }
 
+// --- Quality chips (4K / HDR / Atmos) from the ffprobe data scanner.js stores.
+const HDR_LABELS = { DV: 'Dolby Vision', HDR10: 'HDR10', HLG: 'HLG' };
+function qualityChips(item) {
+  if (!item) return [];
+  const chips = [];
+  const res = formatResolution(item.resolution);
+  if (res && res !== 'SD' && res !== '480p') chips.push(res);
+  if (item.hdr && HDR_LABELS[item.hdr]) chips.push(HDR_LABELS[item.hdr]);
+  let tracks = [];
+  try { tracks = item.audio_tracks ? JSON.parse(item.audio_tracks) : []; } catch { tracks = []; }
+  if (tracks.some((t) => t && t.atmos)) chips.push('Atmos');
+  return chips;
+}
+function isUhdItem(item) {
+  const m = /(\d+)x(\d+)/.exec(item && item.resolution || '');
+  return !!(item && (item.hdr || (m && parseInt(m[2], 10) >= 2000)));
+}
+
+// Why the spotlight is showing this title ("Because you watched X", ...),
+// filled in by renderHome; first reason wins.
+let heroReasons = new Map();
+const heroKey = (item, kind) => `${kind || item.kind || 'movie'}:${item.id}`;
+function noteReason(items, kind, text) {
+  for (const it of items || []) {
+    const k = heroKey(it, kind || (it.kind === 'show' ? 'show' : 'movie'));
+    if (!heroReasons.has(k)) heroReasons.set(k, typeof text === 'function' ? text(it) : text);
+  }
+}
+
 // `kind` is 'movie' (default) or 'show'. The hero used to carry its own
 // "Play"/"View Episodes" + info-circle buttons, but that's redundant now
 // that every card in the app opens the same place on a plain click — the
@@ -1081,6 +1110,14 @@ function setHero(item, kind) {
     ? `url(${item.backdrop_url})`
     : 'none';
   heroTitleEl.textContent = item.tmdb_matched_title || item.title;
+  const tagEl = document.getElementById('heroTag');
+  if (tagEl) {
+    const why = heroReasons.get(heroKey(item, effectiveKind));
+    tagEl.textContent = why || '';
+    tagEl.style.display = why ? '' : 'none';
+  }
+  const chipsEl = document.getElementById('heroChips');
+  if (chipsEl) chipsEl.innerHTML = qualityChips(item).map((c) => `<span class="chip">${escHtml(c)}</span>`).join('');
   heroOverviewEl.textContent = item.overview || '';
   heroRatingEl.textContent = item.content_rating || '';
   heroRatingEl.style.display = item.content_rating ? '' : 'none';
@@ -1145,6 +1182,52 @@ function scheduleHeroRevert() {
   }, 200);
 }
 
+// --- Home "Browse" tiles (TV layout): quick doors into the library --------
+function pickArt(list) {
+  const withArt = list.filter((i) => i.backdrop_url);
+  return withArt.length ? withArt[Math.floor(Math.random() * withArt.length)].backdrop_url : '';
+}
+function renderBrowseShelf() {
+  if (!document.documentElement.classList.contains('tv-app') || isRemote() || state.query) return;
+  const movies = state.items.filter((i) => isMovie(i));
+  if (!movies.length) return;
+  const uhd = movies.filter(isUhdItem);
+  const unwatched = movies.filter((i) => !i.completed);
+  const goTab = (name) => {
+    const b = document.querySelector(`.tab-btn[data-tab="${name}"]`);
+    if (b) b.click();
+  };
+  const tiles = [
+    { label: 'Movies', sub: `${movies.length} titles`, art: pickArt(movies), go: () => goTab('movies') },
+    { label: 'Genres', sub: `${state.genres.length} to explore`, art: pickArt(movies), go: () => {
+      goTab('movies');
+      setTimeout(() => { if (!genreFilterBtn.classList.contains('hidden')) genreFilterBtn.click(); }, 60);
+    } },
+  ];
+  if (state.shows.length) tiles.splice(1, 0, { label: 'TV Shows', sub: `${state.shows.length} shows`, art: pickArt(state.shows), go: () => goTab('tv') });
+  if (uhd.length) tiles.push({ label: '4K & HDR', sub: `${uhd.length} titles`, art: pickArt(uhd), go: () => { goTab('movies'); setQuickFilter('uhd', '4K & HDR'); } });
+  if (unwatched.length) tiles.push({ label: 'Unwatched', sub: `${unwatched.length} titles`, art: pickArt(unwatched), go: () => { goTab('movies'); setQuickFilter('unwatched', 'Unwatched'); } });
+
+  const section = document.createElement('section');
+  section.className = 'shelf browse-shelf';
+  const heading = document.createElement('h3');
+  heading.textContent = 'Browse';
+  const track = document.createElement('div');
+  track.className = 'shelf-track';
+  for (const t of tiles) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'browse-tile';
+    if (t.art) btn.style.backgroundImage = `url(${t.art})`;
+    btn.innerHTML = `<span class="browse-tile-label">${escHtml(t.label)}</span><span class="browse-tile-sub">${escHtml(t.sub)}</span>`;
+    btn.addEventListener('click', t.go);
+    track.appendChild(btn);
+  }
+  section.appendChild(heading);
+  section.appendChild(track);
+  rowsEl.appendChild(section);
+}
+
 async function renderHome() {
   rowsEl.innerHTML = '';
   rowsEl.classList.remove('hidden');
@@ -1163,6 +1246,16 @@ async function renderHome() {
   ]);
   const todaysPicks = Array.isArray(onThisDay) ? onThisDay : [];
 
+  heroReasons = new Map();
+  noteReason(continueWatching, null, 'Continue watching');
+  noteReason(todaysPicks, 'movie', (it) => `On this day${it.otd_reason ? ' · ' + it.otd_reason : ''}`);
+  for (const shelf of (recommendations || []).slice(0, 3)) noteReason(shelf.items, 'movie', `Because you watched ${shelf.basedOn}`);
+  noteReason(trending, null, 'Trending now');
+  if (fresh && !fresh.error) {
+    noteReason(fresh.movies, 'movie', 'New on VYZN');
+    noteReason(fresh.shows, 'show', 'New on VYZN');
+  }
+
   // A film tied to today's exact date (not just a season or anniversary)
   // gets the hero when there's nothing to resume — V for Vendetta on 5 Nov.
   const datedPick = todaysPicks.find((i) => i.backdrop_url && i.otd_reason &&
@@ -1178,6 +1271,7 @@ async function renderHome() {
   renderShelf(rowsEl, 'Continue Watching', continueWatching, continueCard);
   // Pinned (not shuffled with the rest) — it's only relevant today.
   renderShelf(rowsEl, 'On This Day', todaysPicks, onThisDayCard);
+  renderBrowseShelf();
 
   // Every other row — each "Because you watched X", Trending, and every
   // genre shelf — goes into one flat list of descriptors that then gets
@@ -1250,13 +1344,30 @@ async function genreRowDescriptors(profileId) {
 // /api/genres/:id/media — null means "no filter".
 let genreFilterId = null;
 let genreFilterIds = null;
+// Browse-tile filters for the Movies grid: 'uhd' (4K / HDR) or 'unwatched'.
+let quickFilter = null;
+function matchesQuickFilter(item) {
+  if (!quickFilter) return true;
+  if (quickFilter === 'uhd') return isUhdItem(item);
+  if (quickFilter === 'unwatched') return !item.completed;
+  return true;
+}
+function setQuickFilter(name, label) {
+  quickFilter = name;
+  genreFilterId = null;
+  genreFilterIds = null;
+  genreFilterLabelEl.textContent = label || 'All Genres';
+  render();
+}
 async function setGenreFilter(id) {
+  quickFilter = null;
   genreFilterId = id;
   genreFilterIds = null;
   if (id != null) await loadGenreFilterIds();
   render();
 }
 function resetGenreFilter() {
+  quickFilter = null;
   genreFilterId = null;
   genreFilterIds = null;
   setActiveGenrePill(genrePillsEl.querySelector('.genre-pill'));
@@ -1389,7 +1500,7 @@ async function renderGrid() {
   gridEl.classList.remove('hidden');
 
   const myToken = ++seerrSearchToken;
-  const filtered = state.items.filter((item) => matchesTab(item) && matchesQuery(item)
+  const filtered = state.items.filter((item) => matchesTab(item) && matchesQuery(item) && matchesQuickFilter(item)
     && (!genreFilterIds || !isMovie(item) || genreFilterIds.movie.has(item.id)));
 
   // Extra results from Seerr, deduped against whatever the local library
@@ -2095,7 +2206,8 @@ function formatChannels(channels) {
 function updateDetailInfoGrid(item) {
   const resLabel = formatResolution(item.resolution);
   const codecLabel = formatVideoCodec(item.codec);
-  movieDetailVideoInfoEl.textContent = resLabel && codecLabel ? `${resLabel} (${codecLabel})` : (resLabel || codecLabel || 'Unknown');
+  const base = resLabel && codecLabel ? `${resLabel} (${codecLabel})` : (resLabel || codecLabel || 'Unknown');
+  movieDetailVideoInfoEl.textContent = item.hdr && HDR_LABELS[item.hdr] ? `${base} · ${HDR_LABELS[item.hdr]}` : base;
 
   let audioTracks = [];
   try { audioTracks = item.audio_tracks ? JSON.parse(item.audio_tracks) : []; } catch { audioTracks = []; }

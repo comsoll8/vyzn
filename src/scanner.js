@@ -132,6 +132,18 @@ function walk(dir, files = [], depth = 0) {
 // that will fail when a user picks it.
 const TEXT_SUBTITLE_CODECS = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text']);
 
+// Dolby Vision shows up as a DOVI configuration record in the stream's side
+// data; plain HDR10 is the PQ transfer curve (smpte2084), HLG is arib-std-b67.
+// '' means probed and standard dynamic range.
+function detectHdr(v) {
+  if (!v) return '';
+  const side = Array.isArray(v.side_data_list) ? v.side_data_list : [];
+  if (side.some((d) => /dovi|dolby vision/i.test((d && d.side_data_type) || ''))) return 'DV';
+  if (v.color_transfer === 'smpte2084') return 'HDR10';
+  if (v.color_transfer === 'arib-std-b67') return 'HLG';
+  return '';
+}
+
 function probeFile(filePath) {
   return new Promise((resolve) => {
     ffmpeg.ffprobe(filePath, (err, metadata) => {
@@ -153,6 +165,9 @@ function probeFile(filePath) {
         codec: s.codec_name || null,
         language: (s.tags && s.tags.language) || null,
         channels: s.channels || null,
+        // ffprobe names the object-audio flavour in `profile`
+        // ("Dolby TrueHD + Dolby Atmos", "Dolby Digital Plus + Dolby Atmos").
+        atmos: /atmos/i.test(s.profile || ''),
       }));
 
       const subtitleStreams = metadata.streams.filter((s) => s.codec_type === 'subtitle');
@@ -164,6 +179,7 @@ function probeFile(filePath) {
         duration: metadata.format.duration || null,
         resolution: videoStream ? `${videoStream.width}x${videoStream.height}` : null,
         codec: videoStream ? videoStream.codec_name : null,
+        hdr: detectHdr(videoStream),
         audioTracks,
         subtitleTracks,
       });
@@ -414,13 +430,14 @@ function mediaTypeFromPath(filePath) {
 }
 
 const upsertStmt = db.prepare(`
-  INSERT INTO media_items (title, file_path, file_size, duration_sec, resolution, codec, media_type, audio_tracks, subtitle_tracks, updated_at)
-  VALUES (@title, @file_path, @file_size, @duration_sec, @resolution, @codec, @media_type, @audio_tracks, @subtitle_tracks, datetime('now'))
+  INSERT INTO media_items (title, file_path, file_size, duration_sec, resolution, codec, hdr, media_type, audio_tracks, subtitle_tracks, updated_at)
+  VALUES (@title, @file_path, @file_size, @duration_sec, @resolution, @codec, @hdr, @media_type, @audio_tracks, @subtitle_tracks, datetime('now'))
   ON CONFLICT(file_path) DO UPDATE SET
     file_size = excluded.file_size,
     duration_sec = excluded.duration_sec,
     resolution = excluded.resolution,
     codec = excluded.codec,
+    hdr = excluded.hdr,
     media_type = excluded.media_type,
     audio_tracks = excluded.audio_tracks,
     subtitle_tracks = excluded.subtitle_tracks,
@@ -678,6 +695,7 @@ async function runScanInner() {
         duration_sec: meta ? meta.duration : null,
         resolution: meta ? meta.resolution : null,
         codec: meta ? meta.codec : null,
+        hdr: meta ? meta.hdr : null,
         media_type: mediaTypeFromPath(filePath),
         audio_tracks: meta && meta.audioTracks ? JSON.stringify(meta.audioTracks) : null,
         subtitle_tracks: meta && meta.subtitleTracks ? JSON.stringify(meta.subtitleTracks) : null,

@@ -3445,3 +3445,81 @@ html.tv-app { --s: 0.8; }
   .tv-app .hero-btn svg { width: 3.8vw; height: 3.8vw; }
   .tv-app .hero-content h2 { font-size: 7vw; letter-spacing: 0.06em; }
 }
+
+/* ==========================================================================
+   VYZN intro (public/intro.js): mark draws in, dives into the beam, opens
+   like an aperture onto the app.
+   ========================================================================== */
+/* ---------- the intro itself ---------- */
+  .vz-intro { position: fixed; inset: 0; z-index: 9999; overflow: hidden; cursor: none; }
+  .vz-lid { position: absolute; left: 0; right: 0; height: calc(50% + 1px); background: #0C0C0E; }
+  .vz-lid.top { top: 0; }
+  .vz-lid.bot { bottom: 0; }
+  .vz-edge { position: absolute; left: 0; right: 0; height: 2px; opacity: 0;
+    background: linear-gradient(to right, transparent 0%, #BFC8E6 18%, #FFFFFF 50%, #BFC8E6 82%, transparent 100%);
+    box-shadow: 0 0 1.4vmin rgba(220,228,255,.55); }
+  .vz-lid.top .vz-edge { bottom: 0; }
+  .vz-lid.bot .vz-edge { top: 0; }
+
+  .vz-lockup { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translateX(-14.1vmin); }
+  .vz-mark { position: absolute; width: 24vmin; height: 24vmin; left: -12vmin; top: -12vmin; overflow: visible;
+    transform-origin: 50% 30%; }               /* 30% = the focal beam: the dive aims straight at it */
+  .vz-mark path, .vz-mark line { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; }
+  .vz-word { position: absolute; height: 5.6vmin; width: 24.2vmin; left: 16vmin; top: -3.2vmin; overflow: visible; }
+  .vz-word path { opacity: 0; }
+
+  .vz-horizon { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; opacity: 0; transform: scaleX(0);
+    background: linear-gradient(to right, transparent 0%, #BFC8E6 15%, #FFFFFF 50%, #BFC8E6 85%, transparent 100%); }
+  .vz-haze { position: absolute; left: 10%; right: 10%; top: 50%; height: 16vmin; margin-top: -8vmin; opacity: 0; transform: scaleX(0);
+    background: radial-gradient(ellipse at 50% 50%, rgba(214,222,255,.35) 0%, rgba(214,222,255,.08) 40%, transparent 70%); }
+  .vz-glint { position: absolute; left: 50%; top: 50%; width: 14vmin; height: 1.2vmin; margin: -.6vmin 0 0 -7vmin; opacity: 0;
+    border-radius: 50%; background: radial-gradient(ellipse, #FFFFFF 0%, rgba(220,230,255,.6) 35%, transparent 70%); }
+
+/* ==========================================================================
+   Spotlight reason tag, quality chips, Browse tiles
+   ========================================================================== */
+.hero-tag { display: none; margin: 0 0 0.9vh; }
+.tv-app .hero-content p.hero-tag {
+  display: block;
+  font-size: calc(1.15 * var(--s) * 1vw); font-weight: 700;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: #ff8f4a;
+}
+.hero-chips { display: inline-flex; gap: 0.5em; align-items: center; }
+.hero-chips .chip {
+  border: 1.5px solid rgba(255,255,255,0.6); border-radius: 0.3em;
+  padding: 0 0.4em; font-size: 0.8em; font-weight: 700; letter-spacing: 0.04em;
+}
+.hero-chips:empty { display: none; }
+
+.browse-shelf { display: none; }
+.tv-app .browse-shelf { display: block; }
+.tv-app .browse-tile {
+  --tile-w: calc((100vw - 2 * var(--tv-inset) - 4 * var(--tv-gap)) / 5);
+  flex: 0 0 var(--tile-w); width: var(--tile-w);
+  height: calc(var(--tile-w) * 0.5);
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+  padding: calc(1.2 * var(--s) * 1vh) calc(1.2 * var(--s) * 1vw);
+  border: 0; border-radius: calc(1 * var(--s) * 1vw);
+  background: linear-gradient(135deg, #3a2a2a, #1a1212) center / cover no-repeat;
+  color: #fff; text-align: left;
+  transition: transform .16s ease-out;
+}
+.tv-app .browse-tile::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.08), rgba(0,0,0,0.78));
+}
+.tv-app .browse-tile > span { position: relative; z-index: 1; }
+.tv-app .browse-tile-label { font-size: calc(1.7 * var(--s) * 1vw); font-weight: 800; }
+.tv-app .browse-tile-sub { font-size: calc(1.05 * var(--s) * 1vw); opacity: 0.75; margin-top: 2px; }
+.tv-app .browse-tile:focus {
+  outline: none; transform: scale(1.05); z-index: 4;
+  box-shadow: 0 0 0 calc(0.22 * var(--s) * 1vw) #fff, 0 calc(1 * var(--s) * 1vw) calc(2.4 * var(--s) * 1vw) rgba(0,0,0,0.65);
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .tv-app .hero-tag { font-size: 3vw; }
+  .tv-app .browse-tile { --tile-w: 44vw; flex: 0 0 44vw; width: 44vw; border-radius: 3vw; }
+  .tv-app .browse-tile-label { font-size: 4.6vw; }
+  .tv-app .browse-tile-sub { font-size: 3vw; }
+}

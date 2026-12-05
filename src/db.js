@@ -306,6 +306,9 @@ const expectedColumns = {
   // and the subtitle sidecar used by "Instant Replay".
   audio_tracks: 'TEXT',
   subtitle_tracks: 'TEXT',
+  // 'DV' (Dolby Vision), 'HDR10', 'HLG', or '' for SDR; NULL until the file is
+  // (re)probed by a scan. Powers the 4K/HDR chips and the "4K & HDR" tile.
+  hdr: 'TEXT',
 };
 for (const [col, type] of Object.entries(expectedColumns)) {
   if (!existingColumns.has(col)) {
