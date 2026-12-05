@@ -3042,7 +3042,7 @@ body.has-nowplaying .server-banner { bottom: 120px; }
     transition: transform .22s ease, opacity .22s ease;
   }
   .tv-app.tv-nav-hidden .topbar { transform: translateY(-130%); opacity: 0; }
-  .tv-app .topbar-logo { position: static; order: 0; height: calc(3.3 * var(--s) * 1vw); margin-right: calc(0.4 * var(--s) * 1vw); }
+  .tv-app .topbar-logo { position: static; order: 0; height: calc(4.6 * var(--s) * 1vw); margin-right: calc(0.4 * var(--s) * 1vw); }
   .tv-app #controlCenterBtn { position: static; order: 1; margin: 0; }
   .tv-app #searchWrap { position: static; order: 2; margin: 0; }
   .tv-app #appSwitcherBtn { position: static; order: 3; margin: 0; }

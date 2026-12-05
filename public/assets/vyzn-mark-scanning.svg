@@ -46,8 +46,6 @@
     </style>
   </defs>
 
-  <!-- Deep Obsidian Slate Background -->
-  <rect width="512" height="512" rx="128" fill="#0C0C0E" stroke="#1C1C1E" stroke-width="4" />
 
   <!-- Animated Neon Chevron Group -->
   <g transform="translate(106, 116)" stroke="#F5F5F7" stroke-linecap="round" stroke-linejoin="round">
