@@ -148,6 +148,23 @@
         </button>
         <nav id="genrePills" class="genre-pills hidden"></nav>
 
+        <!-- TV app (landscape): the profile / search / active-streams
+             buttons fold into this one menu in the top-right corner. -->
+        <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false"><i></i><i></i><i></i></button>
+        <div id="tvMenu" class="tv-menu hidden" role="menu">
+          <button class="tv-menu-item" type="button" data-act="profile" role="menuitem">
+            <span class="tv-menu-ic tv-menu-avatar" id="tvMenuAvatar"></span>
+            <span><span id="tvMenuName">Profile</span><small>Profile &amp; Control Center</small></span>
+          </button>
+          <button class="tv-menu-item" type="button" data-act="search" role="menuitem">
+            <span class="tv-menu-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></span>
+            <span>Search</span>
+          </button>
+          <button class="tv-menu-item" type="button" data-act="streams" role="menuitem">
+            <span class="tv-menu-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span>
+            <span>Active Streams</span>
+          </button>
+        </div>
         <button id="appSwitcherBtn" class="icon-btn" title="Active Streams" aria-label="Active Streams">▤</button>
         <button id="controlCenterBtn" class="profile-btn" title="Control Center">
           <span id="activeProfileName"></span>

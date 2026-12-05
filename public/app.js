@@ -460,6 +460,7 @@ function getSpatialNavRoot() {
   if (!appSwitcherOverlayEl.classList.contains('hidden')) return appSwitcherOverlayEl;
   if (!controlCenterEl.classList.contains('hidden')) return controlCenterEl;
   if (!genrePillsEl.classList.contains('hidden')) return genrePillsEl;
+  if (!tvMenuEl.classList.contains('hidden')) return tvMenuEl;
   if (!playerEl.classList.contains('hidden')) return playerEl;
   if (!movieDetailEl.classList.contains('hidden')) return movieDetailEl;
   if (!showDetailEl.classList.contains('hidden')) return showDetailEl;
@@ -497,13 +498,6 @@ function focusInDirection(direction) {
     return;
   }
 
-  // TV: the left rail (profile / search / streams) is only entered with
-  // Left, so Up/Down from anywhere else must never snap to it.
-  const RAIL_SEL = '#controlCenterBtn, #searchWrap, #searchWrap *, #appSwitcherBtn';
-  const inRail = isTv && current.matches(RAIL_SEL);
-  const skipRail = isTv && !inRail && (direction === 'up' || direction === 'down');
-  const railOnly = inRail && (direction === 'up' || direction === 'down');
-
   const currentRect = current.getBoundingClientRect();
   const cx = currentRect.left + currentRect.width / 2;
   const cy = currentRect.top + currentRect.height / 2;
@@ -512,8 +506,6 @@ function focusInDirection(direction) {
   let bestScore = Infinity;
   for (const el of candidates) {
     if (el === current) continue;
-    if (skipRail && el.matches(RAIL_SEL)) continue;
-    if (railOnly && !el.matches(RAIL_SEL)) continue;
     const rect = el.getBoundingClientRect();
     const dx = (rect.left + rect.width / 2) - cx;
     const dy = (rect.top + rect.height / 2) - cy;
@@ -761,6 +753,15 @@ function paintActiveProfile(profile) {
   controlCenterBtn.setAttribute('aria-label', profile.name);
   if (useImg) activeProfileNameEl.innerHTML = avatarInner(profile);
   else activeProfileNameEl.textContent = profile.name;
+  // The TV menu's first row mirrors the same badge + name.
+  const menuAv = document.getElementById('tvMenuAvatar');
+  const menuName = document.getElementById('tvMenuName');
+  if (menuAv) {
+    menuAv.classList.toggle('has-img', hasAvatarImg(profile));
+    if (hasAvatarImg(profile)) menuAv.innerHTML = avatarInner(profile);
+    else menuAv.textContent = (profile.name || '?').trim().charAt(0).toUpperCase();
+  }
+  if (menuName) menuName.textContent = profile.name;
 }
 
 function selectProfile(profile) {
@@ -3505,6 +3506,7 @@ document.addEventListener('keydown', (e) => {
   const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
 
   if (e.key === 'Escape') {
+    if (!tvMenuEl.classList.contains('hidden')) { closeTvMenu(true); return; }
     if (!trailerModalEl.classList.contains('hidden')) closeTrailer();
     else if (!appSwitcherOverlayEl.classList.contains('hidden')) closeAppSwitcher();
     else if (!controlCenterEl.classList.contains('hidden')) closeControlCenter();
@@ -3729,6 +3731,43 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
     resetGenreFilter();
     render();
   });
+});
+
+// --- TV menu (top-right hamburger) -----------------------------------------
+// Folds profile / search / active streams into one button for the TV layout.
+// The original buttons stay in the DOM (hidden by CSS) so their handlers are
+// reused: each row just forwards to them.
+const menuBtnEl = document.getElementById('menuBtn');
+const tvMenuEl = document.getElementById('tvMenu');
+function openTvMenu() {
+  tvMenuEl.classList.remove('hidden');
+  menuBtnEl.classList.add('open');
+  menuBtnEl.setAttribute('aria-expanded', 'true');
+  const first = tvMenuEl.querySelector('.tv-menu-item');
+  if (first) first.focus();
+}
+function closeTvMenu(returnFocus) {
+  if (tvMenuEl.classList.contains('hidden')) return;
+  tvMenuEl.classList.add('hidden');
+  menuBtnEl.classList.remove('open');
+  menuBtnEl.setAttribute('aria-expanded', 'false');
+  if (returnFocus) menuBtnEl.focus();
+}
+menuBtnEl.addEventListener('click', () => {
+  if (tvMenuEl.classList.contains('hidden')) openTvMenu();
+  else closeTvMenu(true);
+});
+tvMenuEl.addEventListener('click', (e) => {
+  const item = e.target.closest('.tv-menu-item');
+  if (!item) return;
+  const act = item.dataset.act;
+  closeTvMenu(false);
+  if (act === 'profile') openControlCenter();
+  else if (act === 'search') openSearch();
+  else if (act === 'streams') openAppSwitcher();
+});
+document.addEventListener('click', (e) => {
+  if (!tvMenuEl.classList.contains('hidden') && !tvMenuEl.contains(e.target) && !menuBtnEl.contains(e.target)) closeTvMenu(false);
 });
 
 // --- Search: collapsed to a magnifier, opens on click / OK -----------------
