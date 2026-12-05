@@ -3001,78 +3001,6 @@ body.has-nowplaying .server-banner { bottom: 120px; }
 }
 
 
-/* --- Top-right hamburger (landscape): profile / search / streams ---------- */
-.menu-btn, .tv-menu { display: none; }
-@media (orientation: landscape), (min-width: 701px) {
-  .tv-app #controlCenterBtn,
-  .tv-app #appSwitcherBtn { display: none !important; }
-  .tv-app #searchWrap { display: none; }
-  .tv-app #searchWrap.open {
-    display: flex;
-    position: absolute;
-    right: calc(17 * var(--s) * 1vw);
-    top: calc(6.2 * var(--s) * 1vh);
-    left: auto;
-  }
-  .tv-app #searchWrap.open .search-btn { display: none; }
-  .tv-app #searchWrap.open #search {
-    width: calc(24 * var(--s) * 1vw);
-    font-size: calc(1.5 * var(--s) * 1vw);
-    padding: calc(1 * var(--s) * 1vh) calc(1.6 * var(--s) * 1vw);
-  }
-  .tv-app #searchWrap.open ~ #genreFilterBtn { display: none; }
-  .tv-app .tv-clock { right: calc(8.6 * var(--s) * 1vw); top: calc(8.4 * var(--s) * 1vh); }
-  .tv-app #genreFilterBtn { right: calc(17.5 * var(--s) * 1vw); top: calc(6.4 * var(--s) * 1vh); }
-  .tv-app .menu-btn {
-    position: absolute;
-    right: calc(2.6 * var(--s) * 1vw);
-    top: calc(6.6 * var(--s) * 1vh);
-    width: calc(3.6 * var(--s) * 1vw); height: calc(3.6 * var(--s) * 1vw);
-    padding: 0;
-    border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.55);
-    background: rgba(0,0,0,0.35);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: calc(0.55 * var(--s) * 1vw);
-    z-index: 60;
-  }
-  .tv-app .menu-btn i { display: block; width: calc(1.5 * var(--s) * 1vw); height: 2px; background: #fff; border-radius: 2px; }
-  .tv-app .menu-btn.open, .tv-app .menu-btn:focus { border-color: #fff; background: rgba(255,255,255,0.14); }
-  .tv-app .tv-menu {
-    position: absolute;
-    right: calc(2.6 * var(--s) * 1vw);
-    top: calc(17 * var(--s) * 1vh);
-    width: calc(24 * var(--s) * 1vw);
-    padding: calc(0.8 * var(--s) * 1vw);
-    border-radius: calc(1.2 * var(--s) * 1vw);
-    background: rgba(20,14,14,0.94);
-    border: 1px solid rgba(255,255,255,0.14);
-    box-shadow: 0 18px 50px rgba(0,0,0,0.6);
-    z-index: 70;
-  }
-  .tv-app .tv-menu.hidden { display: none; }
-  .tv-app .tv-menu:not(.hidden) { display: block; }
-  .tv-app .tv-menu-item {
-    display: flex; align-items: center; width: 100%; text-align: left;
-    gap: calc(1.1 * var(--s) * 1vw);
-    padding: calc(1.1 * var(--s) * 1vh) calc(1.1 * var(--s) * 1vw);
-    border: 0; border-radius: calc(0.8 * var(--s) * 1vw);
-    background: transparent; color: #fff;
-    font-size: calc(1.45 * var(--s) * 1vw); font-weight: 600;
-  }
-  .tv-app .tv-menu-item:focus { background: #fff; color: #121212; outline: none; }
-  .tv-app .tv-menu-item small { display: block; font-weight: 400; opacity: 0.65; font-size: calc(1.05 * var(--s) * 1vw); margin-top: 2px; }
-  .tv-app .tv-menu-ic {
-    width: calc(2.8 * var(--s) * 1vw); height: calc(2.8 * var(--s) * 1vw);
-    border-radius: 50%; flex: none;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .tv-app .tv-menu-ic svg { width: calc(1.8 * var(--s) * 1vw); height: calc(1.8 * var(--s) * 1vw); }
-  .tv-app .tv-menu-avatar { background: #f08a4b; color: #121212; font-weight: 700; font-size: calc(1.5 * var(--s) * 1vw); overflow: hidden; }
-  .tv-app .tv-menu-avatar.has-img { background: transparent; }
-  .tv-app .tv-menu-avatar .avatar-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-}
-
 /* --- Left icon rail: profile, search, active streams ---------------------- */
 .tv-app #controlCenterBtn,
 .tv-app #searchWrap,
@@ -3103,6 +3031,35 @@ body.has-nowplaying .server-banner { bottom: 120px; }
   font-size: calc(1.7 * var(--s) * 1vw);
 }
 .tv-app #genreFilterBtn { position: absolute; }
+/* --- Slim pill bar (landscape): avatar, search, streams, tabs ... clock ---
+   Replaces the old left rail / hamburger. The bar tucks away (html.tv-nav-hidden)
+   once focus moves into the rows and returns when focus comes back up. */
+@media (orientation: landscape), (min-width: 701px) {
+  .tv-app .topbar {
+    display: flex; align-items: center;
+    gap: calc(0.9 * var(--s) * 1vw);
+    padding: calc(3 * var(--s) * 1vh) var(--tv-inset) 0;
+    transition: transform .22s ease, opacity .22s ease;
+  }
+  .tv-app.tv-nav-hidden .topbar { transform: translateY(-130%); opacity: 0; }
+  .tv-app .topbar-logo { position: static; order: 0; height: calc(3.3 * var(--s) * 1vw); margin-right: calc(0.4 * var(--s) * 1vw); }
+  .tv-app #controlCenterBtn { position: static; order: 1; margin: 0; }
+  .tv-app #searchWrap { position: static; order: 2; margin: 0; }
+  .tv-app #appSwitcherBtn { position: static; order: 3; margin: 0; }
+  .tv-app .top-tabs { position: static; order: 4; margin: 0 0 0 calc(0.4 * var(--s) * 1vw); }
+  .tv-app .topbar-spacer { order: 5; }
+  .tv-app #genreFilterBtn { position: static; order: 6; }
+  .tv-app .tv-clock { position: static; order: 7; }
+  .tv-app #searchBtn,
+  .tv-app #appSwitcherBtn {
+    width: calc(3.3 * var(--s) * 1vw); height: calc(3.3 * var(--s) * 1vw);
+    border-radius: 50%; background: rgba(255,255,255,0.12); border: 0;
+  }
+  .tv-app #searchBtn svg { width: calc(1.5 * var(--s) * 1vw); height: calc(1.5 * var(--s) * 1vw); }
+  .tv-app #searchWrap.open #search { width: calc(22 * var(--s) * 1vw); font-size: calc(1.4 * var(--s) * 1vw); }
+  .tv-app .tab-btn.active { background: rgba(255,255,255,0.18); border-color: transparent; }
+}
+
 
 /* --- Rows: start at about the screen's midpoint, next row peeks in ------- */
 .tv-app .rows {
@@ -3396,3 +3353,95 @@ html.tv-app { --s: 0.8; }
 
 .theme-toggle-btn { display: inline-flex; align-items: center; justify-content: center; }
 .theme-icon { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+
+/* ==========================================================================
+   Spotlight layout (v0.15): big wordmark hero, wide Continue Watching cards,
+   lift-and-glow focus, pill-style season tabs and horizontal episode cards.
+   ========================================================================== */
+.hero-btns { display: none; }
+.tv-app .hero-btns { display: flex; gap: calc(0.9 * var(--s) * 1vw); margin-top: calc(2.4 * var(--s) * 1vh); }
+.tv-app .hero-btn {
+  display: inline-flex; align-items: center; gap: calc(0.6 * var(--s) * 1vw);
+  border: 0; border-radius: 999px;
+  padding: calc(1.1 * var(--s) * 1vh) calc(2 * var(--s) * 1vw);
+  font-size: calc(1.4 * var(--s) * 1vw); font-weight: 700;
+  background: rgba(255,255,255,0.16); color: #fff;
+}
+.tv-app .hero-btn.primary { background: #fff; color: #111; }
+.tv-app .hero-btn svg { width: calc(1.4 * var(--s) * 1vw); height: calc(1.4 * var(--s) * 1vw); }
+.tv-app .hero-btn:focus { outline: 3px solid #fff; outline-offset: 3px; }
+.tv-app .hero-btn.primary:focus { box-shadow: 0 0 0 3px rgba(255,255,255,0.35); }
+.tv-app .hero-content h2 {
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; line-height: 1.05;
+  font-size: calc(5.2 * var(--s) * 1vw);
+  max-width: 62vw;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* wide Continue Watching cards: 4 across, aligned to the same margins */
+.tv-app .shelf-track .card.card-wide {
+  --wide-w: calc((100vw - 2 * var(--tv-inset) - 3 * var(--tv-gap)) / 4);
+  flex: 0 0 var(--wide-w); width: var(--wide-w);
+}
+.tv-app .card.card-wide .poster-wrap { height: 0; padding-bottom: 56.25%; } /* 16:9 without aspect-ratio (old WebViews) */
+
+/* focus: lift + ring + glow (transform / opacity only, cheap on weak GPUs) */
+.tv-app .card { transition: transform .16s ease-out; }
+.tv-app .card:focus {
+  outline: none;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 calc(0.22 * var(--s) * 1vw) #fff, 0 calc(1 * var(--s) * 1vw) calc(2.4 * var(--s) * 1vw) rgba(0,0,0,0.65);
+  z-index: 4; position: relative;
+}
+.tv-app .grid .card:focus { transform: scale(1.04); }
+.tv-app .shelf-track { padding-top: calc(1.6 * var(--s) * 1vh); }
+@media (prefers-reduced-motion: reduce) {
+  .tv-app .card { transition: none; }
+  .tv-app .card:focus, .tv-app .grid .card:focus { transform: none; }
+}
+
+@media (orientation: landscape), (min-width: 701px) {
+  /* show detail: pill season tabs + horizontal landscape episode cards */
+  .tv-app .season-tab-btn { background: transparent; border: 0; color: rgba(255,255,255,0.8); border-radius: 999px; font-weight: 600; }
+  .tv-app .season-tab-btn.active { background: #fff; color: #111; }
+  .tv-app .episode-list {
+    flex-direction: row; gap: calc(1.2 * var(--s) * 1vw);
+    overflow-x: auto; scrollbar-width: none;
+    margin: 0 calc(-1 * var(--tv-inset)); padding: calc(1.2 * var(--s) * 1vh) var(--tv-inset) calc(2 * var(--s) * 1vh);
+  }
+  .tv-app .episode-list::-webkit-scrollbar { display: none; }
+  .tv-app .episode-row {
+    flex: 0 0 calc(20 * var(--s) * 1vw); flex-direction: column; align-items: stretch;
+    padding: 0; background: none; gap: calc(0.8 * var(--s) * 1vh);
+    transition: transform .16s ease-out;
+  }
+  .tv-app .episode-row .episode-num { display: none; }
+  .tv-app .episode-row .episode-thumb { width: 100%; height: 0; padding-bottom: 56.25%; flex: none; position: relative; border-radius: calc(0.8 * var(--s) * 1vw); }
+  .tv-app .episode-row:focus { outline: none; background: none; transform: scale(1.05); }
+  .tv-app .episode-row:focus .episode-thumb { box-shadow: 0 0 0 calc(0.22 * var(--s) * 1vw) #fff, 0 calc(1 * var(--s) * 1vw) calc(2.2 * var(--s) * 1vw) rgba(0,0,0,0.6); }
+  .tv-app .episode-title { font-size: calc(1.3 * var(--s) * 1vw); }
+  .tv-app .episode-overview { -webkit-line-clamp: 2; font-size: calc(1.05 * var(--s) * 1vw); }
+  /* detail titles: bold wordmark like the spotlight */
+  .tv-app .movie-detail-title, .tv-app #showDetailTitle, .tv-app #movieDetailTitle {
+    font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  }
+}
+
+/* wide Continue Watching cards carry no title in their artwork, so show it */
+.tv-app .card.card-wide .card-info {
+  display: block; position: absolute; left: 0; right: 0; bottom: 0;
+  padding: calc(2.4 * var(--s) * 1vh) calc(1 * var(--s) * 1vw) calc(1.6 * var(--s) * 1vh);
+  background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0.78));
+}
+.tv-app .card.card-wide .card-title { margin: 0; font-size: calc(1.3 * var(--s) * 1vw); font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-app .card.card-wide .card-year { display: none; }
+
+@media (orientation: portrait) and (max-width: 700px) {
+  .tv-app .shelf-track .card.card-wide { flex: 0 0 62vw; width: 62vw; }
+  .tv-app .card.card-wide .card-title { font-size: 3.6vw; }
+  .tv-app .hero-btns { gap: 2.4vw; margin-top: 1.6vh; }
+  .tv-app .hero-btn { font-size: 3.8vw; padding: 1.1vh 5vw; gap: 1.6vw; }
+  .tv-app .hero-btn svg { width: 3.8vw; height: 3.8vw; }
+  .tv-app .hero-content h2 { font-size: 7vw; letter-spacing: 0.06em; }
+}

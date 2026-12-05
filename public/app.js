@@ -460,7 +460,6 @@ function getSpatialNavRoot() {
   if (!appSwitcherOverlayEl.classList.contains('hidden')) return appSwitcherOverlayEl;
   if (!controlCenterEl.classList.contains('hidden')) return controlCenterEl;
   if (!genrePillsEl.classList.contains('hidden')) return genrePillsEl;
-  if (!tvMenuEl.classList.contains('hidden')) return tvMenuEl;
   if (!playerEl.classList.contains('hidden')) return playerEl;
   if (!movieDetailEl.classList.contains('hidden')) return movieDetailEl;
   if (!showDetailEl.classList.contains('hidden')) return showDetailEl;
@@ -511,6 +510,8 @@ function focusInDirection(direction) {
     const dy = (rect.top + rect.height / 2) - cy;
     let primary;
     let perpendicular;
+    // TV: sideways moves stay on the current row (no hopping up to the hero).
+    if (isTv && (direction === 'left' || direction === 'right') && Math.abs(dy) > currentRect.height * 0.6) continue;
     if (direction === 'left') { if (dx >= -1) continue; primary = -dx; perpendicular = Math.abs(dy); }
     else if (direction === 'right') { if (dx <= 1) continue; primary = dx; perpendicular = Math.abs(dy); }
     else if (direction === 'up') { if (dy >= -1) continue; primary = -dy; perpendicular = Math.abs(dx); }
@@ -753,15 +754,6 @@ function paintActiveProfile(profile) {
   controlCenterBtn.setAttribute('aria-label', profile.name);
   if (useImg) activeProfileNameEl.innerHTML = avatarInner(profile);
   else activeProfileNameEl.textContent = profile.name;
-  // The TV menu's first row mirrors the same badge + name.
-  const menuAv = document.getElementById('tvMenuAvatar');
-  const menuName = document.getElementById('tvMenuName');
-  if (menuAv) {
-    menuAv.classList.toggle('has-img', hasAvatarImg(profile));
-    if (hasAvatarImg(profile)) menuAv.innerHTML = avatarInner(profile);
-    else menuAv.textContent = (profile.name || '?').trim().charAt(0).toUpperCase();
-  }
-  if (menuName) menuName.textContent = profile.name;
 }
 
 function selectProfile(profile) {
@@ -1008,6 +1000,18 @@ function posterCard(item) {
 }
 
 // A normal poster card with a one-line "why today" caption under it.
+// Continue Watching: wide landscape card (backdrop + progress bar) on the TV
+// layout; everywhere else it's the usual poster card.
+function continueCard(item) {
+  const card = posterCard(item);
+  if (document.documentElement.classList.contains('tv-app') && item.backdrop_url) {
+    card.classList.add('card-wide');
+    const img = card.querySelector('.poster-wrap img');
+    if (img) img.src = item.backdrop_url;
+  }
+  return card;
+}
+
 function onThisDayCard(item) {
   const card = posterCard(item);
   if (item.otd_reason) {
@@ -1090,12 +1094,23 @@ function setHero(item, kind) {
     ? () => openShowDetail(item.id)
     : () => openMovieDetail(item);
   heroContentEl.onclick = openHeroTarget;
-  heroContentEl.onkeydown = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openHeroTarget();
-    }
-  };
+  // Spotlight buttons: Play goes straight to the player for a movie (resuming
+  // if it was started); a show opens its episode picker. More info always
+  // opens the detail page.
+  const playBtn = document.getElementById('heroPlay');
+  const infoBtn = document.getElementById('heroInfo');
+  const resuming = Boolean(item.position_seconds && item.position_seconds > 0);
+  if (playBtn) {
+    document.getElementById('heroPlayLabel').textContent = effectiveKind === 'show' ? 'Episodes' : (resuming ? 'Resume' : 'Play');
+    playBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (effectiveKind === 'show') openShowDetail(item.id);
+      else openPlayer(item);
+    };
+  }
+  if (infoBtn) {
+    infoBtn.onclick = (e) => { e.stopPropagation(); openHeroTarget(); };
+  }
 }
 
 // --- tvOS "Top Shelf": hover/focus a card on the idle Home view and the
@@ -1160,7 +1175,7 @@ async function renderHome() {
   heroDefaultKind = heroSource && heroSource.kind === 'show' ? 'show' : 'movie';
   setHero(heroSource, heroDefaultKind);
 
-  renderShelf(rowsEl, 'Continue Watching', continueWatching);
+  renderShelf(rowsEl, 'Continue Watching', continueWatching, continueCard);
   // Pinned (not shuffled with the rest) — it's only relevant today.
   renderShelf(rowsEl, 'On This Day', todaysPicks, onThisDayCard);
 
@@ -3506,7 +3521,6 @@ document.addEventListener('keydown', (e) => {
   const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
 
   if (e.key === 'Escape') {
-    if (!tvMenuEl.classList.contains('hidden')) { closeTvMenu(true); return; }
     if (!trailerModalEl.classList.contains('hidden')) closeTrailer();
     else if (!appSwitcherOverlayEl.classList.contains('hidden')) closeAppSwitcher();
     else if (!controlCenterEl.classList.contains('hidden')) closeControlCenter();
@@ -3733,41 +3747,24 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
   });
 });
 
-// --- TV menu (top-right hamburger) -----------------------------------------
-// Folds profile / search / active streams into one button for the TV layout.
-// The original buttons stay in the DOM (hidden by CSS) so their handlers are
-// reused: each row just forwards to them.
-const menuBtnEl = document.getElementById('menuBtn');
-const tvMenuEl = document.getElementById('tvMenu');
-function openTvMenu() {
-  tvMenuEl.classList.remove('hidden');
-  menuBtnEl.classList.add('open');
-  menuBtnEl.setAttribute('aria-expanded', 'true');
-  const first = tvMenuEl.querySelector('.tv-menu-item');
-  if (first) first.focus();
-}
-function closeTvMenu(returnFocus) {
-  if (tvMenuEl.classList.contains('hidden')) return;
-  tvMenuEl.classList.add('hidden');
-  menuBtnEl.classList.remove('open');
-  menuBtnEl.setAttribute('aria-expanded', 'false');
-  if (returnFocus) menuBtnEl.focus();
-}
-menuBtnEl.addEventListener('click', () => {
-  if (tvMenuEl.classList.contains('hidden')) openTvMenu();
-  else closeTvMenu(true);
-});
-tvMenuEl.addEventListener('click', (e) => {
-  const item = e.target.closest('.tv-menu-item');
-  if (!item) return;
-  const act = item.dataset.act;
-  closeTvMenu(false);
-  if (act === 'profile') openControlCenter();
-  else if (act === 'search') openSearch();
-  else if (act === 'streams') openAppSwitcher();
-});
-document.addEventListener('click', (e) => {
-  if (!tvMenuEl.classList.contains('hidden') && !tvMenuEl.contains(e.target) && !menuBtnEl.contains(e.target)) closeTvMenu(false);
+// --- TV top bar: slim pill bar that tucks away once you move into the rows
+// and comes back as soon as focus returns to the first row / the bar itself.
+document.addEventListener('focusin', (e) => {
+  const root = document.documentElement;
+  if (!root.classList.contains('tv-app')) return;
+  const el = e.target;
+  if (!el || !el.closest) return;
+  let hide = false;
+  if (el.closest('.topbar')) hide = false;
+  else {
+    const shelf = el.closest('.shelf');
+    if (shelf && shelf.parentElement === rowsEl) {
+      hide = Array.prototype.indexOf.call(rowsEl.children, shelf) > 0 || rowsEl.scrollTop > 10;
+    } else if (el.closest('.grid')) {
+      hide = el.getBoundingClientRect().top > window.innerHeight * 0.45;
+    }
+  }
+  root.classList.toggle('tv-nav-hidden', hide);
 });
 
 // --- Search: collapsed to a magnifier, opens on click / OK -----------------
