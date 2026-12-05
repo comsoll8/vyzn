@@ -1064,6 +1064,24 @@ function renderShelf(container, title, items, cardBuilder, anchorId) {
   container.appendChild(section);
 }
 
+
+// --- Spotlight detail pages in a normal browser ---------------------------
+// The movie/show detail layout lives in the .tv-app styles. In a desktop or
+// phone browser we switch those on only while a detail page is open, so the
+// detail pages look the same everywhere without restyling the browser home.
+(() => {
+  const root = document.documentElement;
+  if (root.classList.contains('tv-app')) return;
+  const overlays = ['showDetail', 'movieDetail'].map((id) => document.getElementById(id)).filter(Boolean);
+  const sync = () => {
+    const open = overlays.some((o) => !o.classList.contains('hidden'));
+    if (open) { root.classList.add('tv-app', 'tv-temp'); }
+    else if (root.classList.contains('tv-temp')) { root.classList.remove('tv-app', 'tv-temp'); }
+  };
+  const mo = new MutationObserver(sync);
+  overlays.forEach((o) => mo.observe(o, { attributes: true, attributeFilter: ['class'] }));
+})();
+
 // --- Quality chips (4K / HDR / Atmos) from the ffprobe data scanner.js stores.
 const HDR_LABELS = { DV: 'Dolby Vision', HDR10: 'HDR10', HLG: 'HLG' };
 function qualityChips(item) {
@@ -1837,12 +1855,13 @@ function episodeRow(ep) {
   img.loading = 'lazy';
   img.alt = '';
   thumb.appendChild(img);
-  if (ep.position_seconds && ep.duration_seconds) {
+  const epDur = ep.duration_sec || ep.duration_seconds || 0;
+  if (ep.position_seconds && epDur && !ep.completed) {
     const bar = document.createElement('div');
     bar.className = 'progress-bar';
     const fill = document.createElement('div');
     fill.className = 'progress-fill';
-    fill.style.width = `${Math.min(100, (ep.position_seconds / ep.duration_seconds) * 100)}%`;
+    fill.style.width = `${Math.min(100, (ep.position_seconds / epDur) * 100)}%`;
     bar.appendChild(fill);
     thumb.appendChild(bar);
   } else if (ep.completed) {
@@ -1858,12 +1877,16 @@ function episodeRow(ep) {
   titleRow.className = 'episode-title-row';
   const title = document.createElement('p');
   title.className = 'episode-title';
-  title.textContent = ep.title || `Episode ${ep.episode_number}`;
+  title.textContent = (ep.episode_number != null ? `E${ep.episode_number} · ` : '') + (ep.title || `Episode ${ep.episode_number}`);
   const numEl = document.createElement('div');
   numEl.className = 'episode-num';
   numEl.textContent = String(ep.episode_number);
   titleRow.appendChild(title);
-  const runtime = formatRuntime(ep.duration_sec);
+  let runtime = formatRuntime(ep.duration_sec);
+  if (runtime && ep.position_seconds > 0 && epDur && !ep.completed) {
+    const left = Math.max(1, Math.round((epDur - ep.position_seconds) / 60));
+    runtime = `${runtime} · ${left} min left`;
+  }
   if (runtime) {
     const runtimeEl = document.createElement('span');
     runtimeEl.className = 'episode-runtime';
@@ -2027,9 +2050,13 @@ async function openShowDetail(showId) {
 
   const next = findNextEpisodeToPlay(show);
   if (next) {
-    const label = `S${next.season.season_number}:E${next.ep.episode_number}`;
+    const label = `S${next.season.season_number}·E${next.ep.episode_number}`;
     showDetailPlayBtn.style.display = '';
-    showDetailPlayBtn.textContent = next.ep.position_seconds > 0 ? `▶ Resume ${label}` : `▶ Play ${label}`;
+    const nextDur = next.ep.duration_sec || next.ep.duration_seconds || 0;
+    const nextLeft = next.ep.position_seconds > 0 && nextDur ? Math.max(1, Math.round((nextDur - next.ep.position_seconds) / 60)) : 0;
+    showDetailPlayBtn.textContent = next.ep.position_seconds > 0
+      ? `▶ Resume ${label}${nextLeft ? ` · ${nextLeft} min left` : ''}`
+      : `▶ Play ${label}`;
     showDetailPlayBtn.onclick = () => {
       hideShowDetailInternal();
       openPlayer({
@@ -2469,7 +2496,8 @@ async function openMovieDetail(item, { forceRefresh = false } = {}) {
     if (pct > 2) {
       movieDetailProgressWrapEl.classList.remove('hidden');
       movieDetailProgressFillEl.style.width = `${pct}%`;
-      movieDetailPlayBtn.textContent = '▶ Resume';
+      const leftMin = Math.max(1, Math.round((details.progress.duration_seconds - details.progress.position_seconds) / 60));
+      movieDetailPlayBtn.textContent = `▶ Resume · ${leftMin} min left`;
       // Re-wire Play now that we know the saved position — the base `item`
       // passed into openMovieDetail doesn't carry playback progress (that's
       // only joined in on the Continue Watching endpoint), so without this
