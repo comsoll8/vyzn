@@ -3328,9 +3328,9 @@ html.tv-app { --s: 0.8; }
 .tv-app .movie-detail-overlay::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 /* Detail pages: full-screen artwork behind everything, text sits on a fade. */
-.tv-app .movie-detail-backdrop { position: fixed; inset: 0; height: 100vh; transform: none; background-position: center 20%; }
+.tv-app .movie-detail-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; height: 100vh; transform: none; background-position: center 20%; }
 .tv-app .movie-detail-scrim {
-  position: fixed; inset: 0;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
   background:
     linear-gradient(90deg, rgba(10,7,7,0.92) 0%, rgba(10,7,7,0.7) 34%, rgba(10,7,7,0.1) 72%),
     linear-gradient(180deg, rgba(10,7,7,0) 0%, rgba(10,7,7,0) 38%, rgba(10,7,7,0.78) 64%, rgba(10,7,7,0.92) 100%);
@@ -3451,7 +3451,7 @@ html.tv-app { --s: 0.8; }
    like an aperture onto the app.
    ========================================================================== */
 /* ---------- the intro itself ---------- */
-  .vz-intro { position: fixed; inset: 0; z-index: 9999; overflow: hidden; cursor: none; }
+  .vz-intro { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9999; overflow: hidden; cursor: none; }
   .vz-lid { position: absolute; left: 0; right: 0; height: calc(50% + 1px); background: #0C0C0E; }
   .vz-lid.top { top: 0; }
   .vz-lid.bot { bottom: 0; }
@@ -3507,7 +3507,7 @@ html.tv-app { --s: 0.8; }
   transition: transform .16s ease-out;
 }
 .tv-app .browse-tile::after {
-  content: ""; position: absolute; inset: 0;
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   background: linear-gradient(180deg, rgba(0,0,0,0.08), rgba(0,0,0,0.78));
 }
 .tv-app .browse-tile > span { position: relative; z-index: 1; }
