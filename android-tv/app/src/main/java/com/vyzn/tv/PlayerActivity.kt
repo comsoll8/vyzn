@@ -26,7 +26,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.DefaultTimeBar
@@ -188,7 +190,13 @@ class PlayerActivity : AppCompatActivity() {
             if (authToken.isNotEmpty()) props["Authorization"] = "Bearer $authToken"
             if (props.isNotEmpty()) setDefaultRequestProperties(props)
         }
-        val exoPlayer = ExoPlayer.Builder(this)
+        // EXTENSION_RENDERER_MODE_ON: use the device's own decoder (or HDMI
+        // passthrough) whenever it supports the audio format, and fall back
+        // to the bundled FFmpeg decoder (see build.gradle.kts) when it
+        // doesn't, e.g. AC-3/E-AC-3/DTS on most phones.
+        val renderersFactory = DefaultRenderersFactory(this)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
             .setSeekBackIncrementMs(15000)
             .setSeekForwardIncrementMs(15000)
@@ -247,6 +255,20 @@ class PlayerActivity : AppCompatActivity() {
                     Toast.LENGTH_LONG
                 ).show()
                 finish()
+            }
+
+            // An audio format nothing here can decode isn't a player error:
+            // ExoPlayer just plays the picture in silence. Say so instead.
+            override fun onTracksChanged(tracks: Tracks) {
+                if (tracks.containsType(C.TRACK_TYPE_AUDIO) && !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO)) {
+                    val mime = tracks.groups.first { it.type == C.TRACK_TYPE_AUDIO }.getTrackFormat(0).sampleMimeType
+                    Log.w(TAG, "No decoder for audio of item $itemId ($mime)")
+                    Toast.makeText(
+                        this@PlayerActivity,
+                        "This device can't play this title's audio ($mime)",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
 
             // Tell the server straight away on pause/resume so a phone's card

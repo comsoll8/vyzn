@@ -282,41 +282,14 @@ to ExoPlayer as a `MediaItem.SubtitleConfiguration`, toggled on/off with
 **Up Next auto-advance** (TV episodes) works too — see its own section
 below.
 
-### What this does NOT do yet: AC-3 / E-AC-3 / DTS / TrueHD
+### AC-3 / E-AC-3 / DTS / TrueHD
 
-ExoPlayer's core library does not include decoders for these licensed
-codecs — that's a licensing restriction on Google's side, the same reason
-browsers can't decode them either. A title whose audio track is AC-3,
-E-AC-3 (Dolby Digital Plus), DTS, or TrueHD will fail to play through
-`PlayerActivity` as this stands (ExoPlayer will report a decoder
-initialization error and the app will show a Toast and return you to the
-WebView — no infinite spinner, at least, but not working either). Two real
-paths forward, in increasing order of effort:
-
-1. **Build and bundle ExoPlayer's FFmpeg extension.** This is Google's own
-   supported path for exactly this gap — it's not merged into the core
-   library only because of licensing, not because it doesn't work. It
-   requires the Android NDK and a local build step (cloning
-   `androidx/media`, running its `build_ffmpeg.sh`) that can't be done from
-   here (no NDK/network access to fetch FFmpeg sources in this
-   environment) — this is a "you build it once, following Google's
-   documented steps" task, not something I can hand you as a finished
-   dependency.
-2. **True passthrough (bitstreaming)** — send the compressed AC-3/DTS/etc.
-   track straight to the TV/AVR over HDMI without any decoding on the
-   Android box at all, if the sink reports it supports that format. This
-   is what a dedicated media-player box like an Nvidia Shield does for
-   Plex/Jellyfin. It's a further step on top of (1) (still needs option 1
-   built first for anything the box has to decode itself, like
-   TrueHD-without-passthrough-support) and depends on `AudioManager`
-   capability detection that's genuinely easiest to get right by testing
-   against your specific TV/AVR combination.
-
-Until one of those lands, an AC-3/DTS/TrueHD title still won't play
-through the native player. Practically: check what your library's problem
-titles actually use (VYZN's own Movie/Show Detail "Audio" field on
-each title tells you) — if it's AAC 5.1, you're already fixed; if it's
-AC-3/DTS, it needs (1) above before this feature reaches it.
+Most phones, and some TVs, have no decoder for these formats. The app
+bundles Jellyfin's prebuilt FFmpeg audio decoder
+(`org.jellyfin.media3:media3-ffmpeg-decoder`, GPL-3.0) for them. The
+device's own decoder or HDMI passthrough is still used first when it
+supports the format. When updating media3, update this dependency to the
+matching version (the part before the `+`).
 
 ### What else is deliberately deferred (v1 scope)
 

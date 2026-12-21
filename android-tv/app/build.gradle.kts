@@ -39,8 +39,8 @@ android {
         // testing before you have a TV to side-load onto.
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.5.1"
+        versionCode = 9
+        versionName = "1.5.2"
     }
 
     signingConfigs {
@@ -108,11 +108,14 @@ dependencies {
     // doesn't have that limitation. media3-exoplayer's default extractors
     // (bundled, no extra setup) cover MKV/MP4 containers with H.264/H.265
     // video and AAC audio — which is what VYZN's scanner/library already
-    // assumes throughout. They do NOT include AC-3/E-AC-3/DTS/TrueHD
-    // decoding (those require ExoPlayer's separately-built FFmpeg
-    // extension, left for later — see vyzn-tv/README.md's native-player
-    // section for what that would take and why it's not included here).
+    // assumes throughout. AC-3/E-AC-3/DTS/TrueHD come from the FFmpeg
+    // decoder below.
     implementation("androidx.media3:media3-exoplayer:1.3.1")
+    // Software decoding for AC-3/E-AC-3/DTS/TrueHD, which most phones (and
+    // some TVs) can't decode themselves: without it those titles play with
+    // picture but no sound. Prebuilt by the Jellyfin project (GPL-3.0). The
+    // part before the "+" must match the media3 version used here.
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2")
     // PlayerView: a ready-made, D-pad-navigable playback UI (play/pause,
     // seek bar, buffering spinner) built for exactly this — no reason to
     // hand-roll player chrome a second time in native code.
