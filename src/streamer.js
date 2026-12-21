@@ -63,14 +63,33 @@ function probeAudioTitles(filePath) {
   return p;
 }
 
+// How likely a track is to be the English one. Files are often tagged badly, so
+// the track title ("English 5.1", "Дубляж") counts as well as the language
+// tag. The Android app's player ranks tracks the same way (PlayerActivity.kt,
+// englishScore) — keep the two in step.
+function englishScore(language, title) {
+  const lang = String(language || '').toLowerCase();
+  const name = String(title || '');
+  const untagged = !lang || lang === 'und' || lang === 'unk';
+  const saysEnglish = /\beng(lish)?\b/i.test(name);
+  if (/comment/i.test(name)) return ENGLISH.has(lang) || saysEnglish ? 1 : 0;
+  if (ENGLISH.has(lang)) return 5;
+  if (saysEnglish) return 4;
+  if (!untagged) return 0;
+  if (/[\u0400-\u04FF]|\b(rus|russian|ukr|ukrainian|dub|dubbed|mvo|dvo|avo)\b/i.test(name)) return 0;
+  return /\borig(inal)?\b/i.test(name) ? 3 : 2;
+}
+
 async function chooseDefaultAudio(filePath, audioTracks) {
   if (!audioTracks || audioTracks.length < 2) return undefined;
-  const byLang = audioTracks.find((t) => ENGLISH.has(String(t.language || '').toLowerCase()));
-  if (byLang) return byLang.index;
-  // Untagged or mis-tagged files: look at the track titles ("English 5.1").
+  const english = audioTracks.filter((t) => ENGLISH.has(String(t.language || '').toLowerCase()));
+  if (english.length === 1) return english[0].index;
   const titles = await probeAudioTitles(filePath);
-  const i = titles.findIndex((t) => /\beng(lish)?\b/i.test(t));
-  return i >= 0 ? i : undefined;
+  const scores = audioTracks.map((t) => englishScore(t.language, titles[t.index]));
+  const best = Math.max(...scores);
+  // Nothing sets one track apart: leave it to ffmpeg.
+  if (best === 0 || (best < 4 && scores.every((x) => x === best))) return undefined;
+  return audioTracks[scores.indexOf(best)].index;
 }
 
 function jobKey(itemId, audioTrackKey) {
@@ -431,6 +450,7 @@ function startTranscodeCleanup() {
 }
 
 module.exports = {
+  englishScore,
   chooseDefaultAudio,
   startTranscodeCleanup,
   sweepTranscodeDir,

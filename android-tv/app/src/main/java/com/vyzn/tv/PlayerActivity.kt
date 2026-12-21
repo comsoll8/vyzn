@@ -24,10 +24,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -244,6 +246,9 @@ class PlayerActivity : AppCompatActivity() {
             .build()
 
         exoPlayer.addListener(object : Player.Listener {
+            // Only the first pick is ours; after that the audio menu decides.
+            private var audioPicked = false
+
             override fun onPlayerError(error: PlaybackException) {
                 Log.e(TAG, "Playback error for item $itemId", error)
                 // Surface the HTTP status (401 = not signed in, 404 = file
@@ -263,6 +268,10 @@ class PlayerActivity : AppCompatActivity() {
             // An audio format nothing here can decode isn't a player error:
             // ExoPlayer just plays the picture in silence. Say so instead.
             override fun onTracksChanged(tracks: Tracks) {
+                if (!audioPicked && tracks.containsType(C.TRACK_TYPE_AUDIO)) {
+                    audioPicked = true
+                    preferEnglishAudio(exoPlayer, tracks)
+                }
                 if (tracks.containsType(C.TRACK_TYPE_AUDIO) && !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO)) {
                     val mime = tracks.groups.first { it.type == C.TRACK_TYPE_AUDIO }.getTrackFormat(0).sampleMimeType
                     Log.w(TAG, "No decoder for audio of item $itemId ($mime)")
@@ -336,6 +345,37 @@ class PlayerActivity : AppCompatActivity() {
     private fun stopPostPlaybackWatcher() {
         postPlaybackWatcherRunnable?.let { mainHandler.removeCallbacks(it) }
         postPlaybackWatcherRunnable = null
+    }
+
+    // setPreferredAudioLanguages() only looks at language tags, which are often
+    // missing or wrong on multi-dub files. This also uses the track names.
+    private fun preferEnglishAudio(exoPlayer: ExoPlayer, tracks: Tracks) {
+        val playable = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isTrackSupported(0) }
+        if (playable.size < 2) return
+        val best = playable.maxByOrNull { englishScore(it.getTrackFormat(0)) } ?: return
+        val current = playable.firstOrNull { it.isSelected }
+        if (current != null && englishScore(best.getTrackFormat(0)) <= englishScore(current.getTrackFormat(0))) return
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setOverrideForType(TrackSelectionOverride(best.mediaTrackGroup, 0))
+            .build()
+    }
+
+    // Same ranking as the server's englishScore() in src/streamer.js.
+    private fun englishScore(format: Format): Int {
+        val lang = format.language?.lowercase() ?: ""
+        val name = format.label ?: ""
+        val english = lang == "en" || lang == "eng" || lang.startsWith("en-")
+        val saysEnglish = ENGLISH_NAME.containsMatchIn(name)
+        return when {
+            name.contains("comment", ignoreCase = true) -> if (english || saysEnglish) 1 else 0
+            english -> 5
+            saysEnglish -> 4
+            lang.isNotEmpty() && lang != "und" && lang != "unk" -> 0
+            FOREIGN_NAME.containsMatchIn(name) -> 0
+            ORIGINAL_NAME.containsMatchIn(name) -> 3
+            else -> 2
+        }
     }
 
     // PlayerView shows its controls with no timeout while the player is
@@ -851,6 +891,12 @@ class PlayerActivity : AppCompatActivity() {
         private const val UP_NEXT_COUNTDOWN_SECONDS = 10
         private const val POST_PLAYBACK_POLL_MS = 1000L
         private const val CONTROLS_IDLE_MS = 5000L
+        private val ENGLISH_NAME = Regex("\\beng(lish)?\\b", RegexOption.IGNORE_CASE)
+        private val ORIGINAL_NAME = Regex("\\borig(inal)?\\b", RegexOption.IGNORE_CASE)
+        private val FOREIGN_NAME = Regex(
+            "[\\u0400-\\u04FF]|\\b(rus|russian|ukr|ukrainian|dub|dubbed|mvo|dvo|avo)\\b",
+            RegexOption.IGNORE_CASE
+        )
         private const val SESSION_INTERVAL_MS = 4000L
 
         const val EXTRA_SERVER_BASE_URL = "server_base_url"
