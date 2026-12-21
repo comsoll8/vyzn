@@ -1931,3 +1931,26 @@ login tokens are stored only as SHA-256 hashes.
    extra setup needed, it's served by the same container.
 4. For a TV, install the Android TV app (`android-tv/README.md`) and point
    it at that same address on first launch.
+
+## Disclaimer
+
+VYZN is a free hobby project, provided "as is" with no warranty of any kind.
+To the extent the law allows, its authors aren't liable for any loss or
+damage from using it, including lost data. Nothing here excludes rights that
+can't legally be excluded. Sections 15 to 17 of the [LICENSE](LICENSE) set out
+the full terms.
+
+- **No media included.** VYZN doesn't supply, host or link to any movies, TV
+  shows or other content. You are responsible for having the rights to
+  everything you add, play or share with it.
+- **Keep backups.** Back up your media and VYZN's `/config` folder yourself.
+- **Secure your own server.** You are responsible for who can reach it.
+  Turn on sign-in, and use a VPN such as Tailscale for remote access rather
+  than exposing it directly to the internet.
+
+## Licence
+
+VYZN is free software, licensed under the GNU General Public License v3.0;
+see [LICENSE](LICENSE). The Android app bundles Jellyfin's FFmpeg audio
+decoder, which is also GPL-3.0; see [android-tv/README.md](android-tv/README.md).
+Other third-party components keep their own licences.
