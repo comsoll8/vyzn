@@ -3446,11 +3446,10 @@ html.tv-app { --s: 0.8; }
    Motion
    ========================================================================== */
 :root { --glide: cubic-bezier(0.22, 0.8, 0.24, 1); }
-/* Set by app.js while moving between rows with the remote or arrow keys. */
-.tv-app .rows > .shelf > * { transition: opacity 0.3s ease; }
-.tv-app .rows > .shelf.row-past > * { opacity: 0; }
-.tv-app .rows > .shelf.row-next > * { opacity: 0.5; }
 .hero-backdrop.fading-in { animation: vm-fade 0.5s ease both; }
+/* Set by app.js (markCurrentRow) while moving between rows with the remote. */
+.tv-app .rows > .shelf.row-other > h3 { opacity: 0.5; }
+.tv-app .rows > .shelf.row-far { visibility: hidden; }
 @keyframes hero-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .hero-content.hero-in { animation: hero-in 0.36s var(--glide); }
 .grid.view-in { animation: vm-fade 0.36s ease; }
@@ -3458,5 +3457,5 @@ html.tv-app { --s: 0.8; }
 @media (prefers-reduced-motion: reduce) {
   .vyzn-menu, .control-center-scrim, .vm-panel, .hero-backdrop.fading-in, .hero-content.hero-in, .grid.view-in,
   .movie-detail-overlay, .show-detail-overlay, .app-switcher-overlay { animation: none; }
-  .tv-app .topbar, .tv-app .rows > .shelf > *, .vyzn-menu-caret, .vm-caret { transition: none; }
+  .tv-app .topbar, .vyzn-menu-caret, .vm-caret { transition: none; }
 }

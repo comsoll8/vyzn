@@ -537,18 +537,20 @@ function isElementVisible(el) {
 // in a straight line.
 function focusInDirection(direction) {
   const root = getSpatialNavRoot();
-  const candidates = Array.from(root.querySelectorAll(SPATIAL_NAV_SELECTOR)).filter(isElementVisible);
+  const current = document.activeElement;
+  const nearby = document.documentElement.classList.contains('tv-app') && current && root.contains(current)
+    ? nearbyCandidates(current, direction) : null;
+  const candidates = nearby || Array.from(root.querySelectorAll(SPATIAL_NAV_SELECTOR)).filter(isElementVisible);
   if (candidates.length === 0) return;
 
-  const current = document.activeElement;
   const currentInRoot = current && root.contains(current) && current !== document.body;
   const isTv = document.documentElement.classList.contains('tv-app');
   if (!currentInRoot) {
     // TV: the first Down press should land on the content (first poster),
     // not on the top bar or the left rail — Left reaches the rail.
     const firstCard = isTv && direction === 'down' ? candidates.find((el) => el.matches('.shelf-track .card, .grid .card')) : null;
+    markCurrentRow(firstCard || candidates[0]); // before focusing: a hidden row can't take focus
     (firstCard || candidates[0]).focus({ preventScroll: true });
-    dimOtherRows(firstCard || candidates[0]);
     if (firstCard) bringIntoViewManually(firstCard);
     return;
   }
@@ -578,8 +580,8 @@ function focusInDirection(direction) {
 
   if (best) {
     // preventScroll: the browser would jump straight there; we glide instead.
+    markCurrentRow(best); // before focusing: a hidden row can't take focus
     best.focus({ preventScroll: true });
-    dimOtherRows(best);
     // Deliberately NOT best.scrollIntoView() — on at least one real
     // Android TV box, calling scrollIntoView() on an element inside our
     // own overflow:auto containers (.rows, .shelf-track) silently did
@@ -657,28 +659,23 @@ function bringIntoViewManually(el, { vertical = true } = {}) {
   if (vertical) glideToCenter(document.scrollingElement, el.getBoundingClientRect(), appNavEl.offsetHeight, window.innerHeight);
 }
 
-// Animated scrolling for the remote and arrow keys. Re-aiming mid-glide (a
-// held key) just starts a new glide from wherever the last one got to.
-const GLIDE_MS = 360;
-const glides = new Map(); // node -> { scrollTop?: rafId, scrollLeft?: rafId }
+// Animated scrolling for the remote and arrow keys. Uses the browser's own
+// smooth scrolling, which runs on the graphics side and stays fluid on a TV
+// box even while the page is busy (stepping scrollTop from script does not).
+// Re-aiming mid-scroll (a held key) is fine: targets are absolute positions.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function glideScroll(node, prop, target) {
-  const running = glides.get(node) || {};
-  glides.set(node, running);
-  cancelAnimationFrame(running[prop]);
   const size = prop === 'scrollTop' ? node.scrollHeight - node.clientHeight : node.scrollWidth - node.clientWidth;
   const to = Math.max(0, Math.min(size, target));
   const from = node[prop];
-  if (reducedMotion.matches || Math.abs(to - from) < 1) { node[prop] = to; return; }
-  let start = null;
-  const step = (now) => {
-    if (start === null) start = now;
-    const t = Math.min(1, (now - start) / GLIDE_MS);
-    node[prop] = from + (to - from) * (1 - Math.pow(1 - t, 3));
-    if (t < 1) running[prop] = requestAnimationFrame(step);
-  };
-  running[prop] = requestAnimationFrame(step);
+  if (Math.abs(to - from) < 1) return;
+  if (reducedMotion.matches || !('scrollBehavior' in document.documentElement.style)) { node[prop] = to; return; }
+  node.scrollTo({ [prop === 'scrollTop' ? 'top' : 'left']: to, behavior: 'smooth' });
+  // Some TV WebViews have ignored scripted scrolling before: if nothing has
+  // moved shortly after, jump there.
+  clearTimeout(node._glideCheck);
+  node._glideCheck = setTimeout(() => { if (Math.abs(node[prop] - from) < 1) node[prop] = to; }, 250);
 }
 
 // Scrolls only if `rect` isn't fully between top and bottom, and then centres
@@ -689,32 +686,42 @@ function glideToCenter(node, rect, top, bottom) {
   glideScroll(node, 'scrollTop', node.scrollTop + rect.top - top - offset);
 }
 
-// A finger or a wheel takes over straight away.
-function stopGlides() {
-  for (const running of glides.values()) { cancelAnimationFrame(running.scrollTop); cancelAnimationFrame(running.scrollLeft); }
-  glides.clear();
-  clearRowDimming();
-}
-window.addEventListener('scroll', () => {
-  document.documentElement.classList.toggle('page-scrolled', window.scrollY > 4);
-}, { passive: true });
-document.addEventListener('wheel', stopGlides, { passive: true, capture: true });
-document.addEventListener('touchstart', stopGlides, { passive: true, capture: true });
+// A finger or a wheel can go anywhere, so every row has to be there.
+document.addEventListener('wheel', clearRowFocus, { passive: true, capture: true });
+document.addEventListener('touchstart', clearRowFocus, { passive: true, capture: true });
 
-// TV: the row you're on stays bright, the ones after it dim, and the ones
-// before it fade out as they slide away.
-function clearRowDimming() {
-  rowsEl.querySelectorAll('.row-past, .row-next').forEach((el) => el.classList.remove('row-past', 'row-next'));
+// TV: while moving with the remote, the headings of the other rows dim, and
+// rows more than two away aren't drawn at all. A full Home page is hundreds of
+// posters, and just keeping them ready made every scroll stutter.
+function clearRowFocus() {
+  rowsEl.querySelectorAll('.row-other').forEach((el) => el.classList.remove('row-other', 'row-far'));
 }
-function dimOtherRows(el) {
+function markCurrentRow(el) {
   const current = el.closest('.rows > .shelf');
-  if (!current) { clearRowDimming(); return; }
-  let past = true;
-  for (const shelf of rowsEl.children) {
-    if (shelf === current) past = false;
-    shelf.classList.toggle('row-past', past && shelf !== current);
-    shelf.classList.toggle('row-next', !past && shelf !== current);
+  if (!current) { clearRowFocus(); return; }
+  const shelves = Array.from(rowsEl.children);
+  const at = shelves.indexOf(current);
+  shelves.forEach((shelf, i) => {
+    shelf.classList.toggle('row-other', i !== at);
+    shelf.classList.toggle('row-far', Math.abs(i - at) > 2);
+  });
+}
+
+// Home on the TV: the next stop is in the same row (left/right) or the row
+// next to it (up/down), so only those need measuring, not every poster on the
+// page. Null means "look everywhere", e.g. up from the first row to the bar.
+function nearbyCandidates(current, direction) {
+  const shelf = current.closest('.rows > .shelf');
+  if (!shelf) return null;
+  let from = shelf;
+  if (direction === 'up') from = shelf.previousElementSibling;
+  else if (direction === 'down') from = shelf.nextElementSibling;
+  while (from) {
+    const found = Array.from(from.querySelectorAll(SPATIAL_NAV_SELECTOR)).filter(isElementVisible);
+    if (found.length) return found;
+    from = direction === 'up' ? from.previousElementSibling : from.nextElementSibling;
   }
+  return null;
 }
 
 // Manual replacement for Element.scrollIntoView({block:'start'}) — same
@@ -1037,6 +1044,7 @@ function posterCard(item) {
     const img = document.createElement('img');
     img.src = item.poster_url;
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.alt = item.tmdb_matched_title || item.title;
     posterWrap.appendChild(img);
   } else {
@@ -1303,6 +1311,7 @@ function setHero(item, kind) {
 let heroDefaultItem = null;
 let heroDefaultKind = 'movie';
 let heroRevertTimer = null;
+let heroPreviewTimer = null;
 
 function isHomeIdle() {
   return state.tab === 'home' && !state.query &&
@@ -1315,7 +1324,11 @@ function isHomeIdle() {
 function previewHero(item, kind) {
   if (!isHomeIdle()) return;
   clearTimeout(heroRevertTimer);
-  setHero(item, kind);
+  clearTimeout(heroPreviewTimer);
+  // TV: wait until you stop on a title. Swapping full-screen artwork while the
+  // row is still scrolling is what a TV box struggles with most.
+  if (!document.documentElement.classList.contains('tv-app')) { setHero(item, kind); return; }
+  heroPreviewTimer = setTimeout(() => { if (isHomeIdle()) setHero(item, kind); }, 380);
 }
 
 // Fades the hero over to the next title. The new artwork is loaded first and
@@ -1336,8 +1349,10 @@ function setHeroArt(url) {
   };
   if (!url) { show(); return; }
   const img = new Image();
-  img.onload = img.onerror = show;
   img.src = url;
+  // decode() unpacks the picture off to the side, so showing it is instant.
+  if (img.decode) img.decode().then(show, show);
+  else img.onload = img.onerror = show;
 }
 function replayAnimation(el, className) {
   el.classList.remove(className);
@@ -1347,6 +1362,7 @@ function replayAnimation(el, className) {
 
 function scheduleHeroRevert() {
   clearTimeout(heroRevertTimer);
+  clearTimeout(heroPreviewTimer);
   heroRevertTimer = setTimeout(() => {
     if (!isHomeIdle()) return;
     if (heroDefaultItem) setHero(heroDefaultItem, heroDefaultKind);
@@ -1722,6 +1738,7 @@ function showCard(show) {
     const img = document.createElement('img');
     img.src = show.poster_url;
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.alt = show.title;
     posterWrap.appendChild(img);
   } else {
@@ -1820,6 +1837,7 @@ function discoveryCard(item) {
     const img = document.createElement('img');
     img.src = item.poster_url;
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.alt = item.title;
     posterWrap.appendChild(img);
   } else {
@@ -2006,6 +2024,7 @@ function episodeRow(ep) {
   const img = document.createElement('img');
   img.src = ep.still_url || ep.poster_url || EPISODE_THUMB_FALLBACK;
   img.loading = 'lazy';
+    img.decoding = 'async';
   img.alt = '';
   thumb.appendChild(img);
   const epDur = ep.duration_sec || ep.duration_seconds || 0;
@@ -2432,6 +2451,7 @@ function castCard(person) {
     const img = document.createElement('img');
     img.src = person.profileUrl;
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.alt = person.name;
     avatar.appendChild(img);
   } else {
@@ -4116,7 +4136,7 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
     btn.classList.add('active');
     state.tab = btn.dataset.tab;
     resetGenreFilter();
-    clearRowDimming();
+    clearRowFocus();
     window.scrollTo(0, 0);
     Promise.resolve(render()).then(() => replayAnimation(gridEl, 'view-in'));
   });

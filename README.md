@@ -555,7 +555,8 @@ The frontend borrows several Apple TV (tvOS) interaction patterns:
 - **VYZN menu (0.18.0)**: the logo is now the menu button. Profile, active
   streams, server, scan, settings, system info, admin and sign out live in one
   menu under it, replacing the slide-out panel described next. D-pad
-  scrolling is animated in app.js (`glideScroll()`).
+  scrolling is animated (`glideScroll()` in app.js), and on the TV only the
+  rows near the current one are drawn.
 - **Control Center**: a right-side slide-out glass panel (heavy
   `backdrop-filter: blur(30px)`), opened from the profile button in the
   header, the "C" keyboard shortcut, or closed with Escape/clicking the
