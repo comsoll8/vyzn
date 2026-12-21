@@ -400,3 +400,10 @@ both as plain SVGs with the identical nested-group transforms and
 rendering those — SVG and VectorDrawable use the same transform model, so
 that's a solid proxy, but it's not the genuine article. Worth a glance
 after your first real build, same as everything else here.
+
+## Licence
+
+The Android app (everything in this `android-tv/` folder) is licensed under
+the GNU General Public License v3.0; see [LICENSE](LICENSE). It bundles
+Jellyfin's FFmpeg audio decoder
+(https://github.com/jellyfin/jellyfin-androidx-media), which is also GPL-3.0.
