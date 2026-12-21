@@ -329,30 +329,6 @@ html { scrollbar-color: rgba(var(--accent-rgb), 0.5) transparent; }
 }
 .child-check { font-size: 13px; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
 
-/* --- Topbar controls: no enclosing bar behind them any more — each
-   button/pill carries its own frosted-glass background instead, so they
-   read as one consistent floating "control cluster" over whatever's
-   scrolling underneath (the hero, a shelf, a backdrop) rather than sitting
-   on a solid strip. Two shapes share this treatment: a square icon button
-   (.hamburger-btn / .icon-btn, 34x34, rounded corners) and a pill button
-   (.profile-btn / .genre-filter-btn, fully rounded) — same glass fill,
-   same blur, same hover step, just different silhouettes for "opens a
-   menu" vs "reads as text". */
-.profile-btn {
-  margin-left: auto;
-  background: rgba(var(--glass-tint), 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text);
-  padding: 7px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  font-size: 13px;
-  backdrop-filter: blur(calc(20px * var(--glass-blur-scale)));
-  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale)));
-  transition: background 0.15s var(--ease);
-}
-.profile-btn:hover { background: rgba(var(--glass-tint), 0.85); }
-
 .icon-btn {
   background: rgba(var(--glass-tint), 0.55);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -380,12 +356,6 @@ html { scrollbar-color: rgba(var(--accent-rgb), 0.5) transparent; }
   gap: 16px;
   padding: 14px 20px;
   flex-wrap: wrap;
-}
-
-.topbar-logo {
-  height: 30px;
-  width: auto;
-  display: block;
 }
 
 .tabs { display: flex; gap: 4px; }
@@ -1113,7 +1083,8 @@ body.detail-open { overflow: hidden; }
   gap: 16px;
   overflow-x: auto;
   padding: 4px 40px 16px;
-  scroll-behavior: smooth;
+  /* No scroll-behavior here: app.js animates D-pad scrolling itself
+     (glideScroll), and the two would fight. */
   /* See .rows — same reasoning: this is also a scrollIntoView() target
      for TV remote nav, so it stays transform-free. The repaint fix lives
      on .card instead. */
@@ -1960,48 +1931,7 @@ select:focus-visible,
   outline-offset: 2px;
 }
 
-/* --- Control Center (slide-out glass panel) ----------------------------- */
-
-.control-center-scrim {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  z-index: 220;
-}
-.control-center-scrim.hidden { display: none; }
-
-.control-center {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 380px;
-  max-width: 88vw;
-  z-index: 221;
-  background: rgba(var(--glass-tint), 0.72);
-  backdrop-filter: blur(calc(30px * var(--glass-blur-scale)));
-  -webkit-backdrop-filter: blur(calc(30px * var(--glass-blur-scale)));
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: -20px 0 50px rgba(0, 0, 0, 0.4);
-  padding: 28px 24px;
-  overflow-y: auto;
-  transform: translateX(0);
-  transition: transform 0.25s var(--ease);
-}
-.control-center.hidden {
-  display: block; /* keep transform transition possible instead of a hard cut */
-  transform: translateX(100%);
-  pointer-events: none;
-}
-.control-center h2 { margin: 0 0 20px; font-size: 20px; }
-
-.cc-section {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  padding-top: 18px;
-  margin-top: 18px;
-}
-.cc-section:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
-.cc-section h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+/* --- VYZN menu: see "Top bar and VYZN menu" near the end of this file ---- */
 
 .cc-profile-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 
@@ -2037,9 +1967,6 @@ select:focus-visible,
 }
 
 .cc-full-btn { width: 100%; text-align: center; }
-
-.cc-quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.cc-quick-actions .btn-secondary { padding: 8px 14px; font-size: 13px; border-radius: var(--card-radius); }
 
 .cc-subpanel {
   background: rgba(255, 255, 255, 0.05);
@@ -2528,8 +2455,6 @@ select:focus-visible,
 
 /* --- Narrow screens (phones, most tablets in portrait) ------------------ */
 @media (max-width: 640px) {
-  .topbar { padding: 10px 14px; gap: 8px; }
-  .topbar-logo { height: 24px; }
   .nav-menu { left: 8px; width: calc(100vw - 16px); }
 
   .genre-pills { left: 8px; width: calc(100vw - 16px); }
@@ -2582,7 +2507,6 @@ select:focus-visible,
 
 /* --- Short landscape viewports (a phone turned sideways) ---------------- */
 @media (orientation: landscape) and (max-height: 500px) {
-  .topbar { padding: 8px 16px; }
   /* Same reasoning as the narrow-screen override above: resize via the
      shared variable so .rows stays in sync. */
   :root { --hero-height: 68vh; }
@@ -2748,17 +2672,14 @@ select:focus-visible,
 .search-wrap.open #search { animation: searchOpen .18s var(--ease); }
 @keyframes searchOpen { from { width: 40px; opacity: 0; } to { width: 240px; opacity: 1; } }
 @media (max-width: 640px) {
-  .top-tabs { order: 5; width: 100%; margin-left: 0; }
   .search-wrap.open { flex: 1 1 120px; }
   #search { flex: 1 1 120px; width: auto; }
 }
 
 /* ---- Control Center spacing ---- */
-.cc-section { margin-top: 22px; padding-top: 22px; }
-.cc-section .cc-full-btn { display: block; margin: 0; padding: 12px 16px; }
-.cc-section .cc-full-btn + .cc-full-btn { margin-top: 10px; }
+.vm-panel .cc-full-btn { display: block; margin: 0; padding: 12px 16px; }
+.vm-panel .cc-full-btn + .cc-full-btn { margin-top: 10px; }
 .cc-profile-list { gap: 8px; margin-bottom: 16px; }
-.cc-quick-actions { gap: 10px; margin-bottom: 0; }
 
 .admin-back { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: var(--text); font-size: 14px; cursor: pointer; }
 .admin-back:hover { background: rgba(255,255,255,.14); }
@@ -2957,109 +2878,12 @@ body.has-nowplaying .server-banner { bottom: 120px; }
   -webkit-line-clamp: 2;
 }
 
-/* --- Top-left tabs: active = outlined pill, others plain text ------------ */
-.tv-app .topbar {
-  min-height: calc(15 * var(--s) * 1vh);
-  padding: 0;
-  gap: 0;
-}
-.tv-app .top-tabs {
-  position: absolute;
-  left: var(--tv-inset);
-  top: calc(6.4 * var(--s) * 1vh);
-  margin: 0;
-  gap: calc(0.6 * var(--s) * 1vw);
-  flex-wrap: nowrap;
-}
-.tv-app .tab-btn {
-  background: transparent;
-  border: 2px solid transparent;
-  color: rgba(255,255,255,0.82);
-  font-size: calc(1.45 * var(--s) * 1vw);
-  font-weight: 600;
-  padding: calc(0.7 * var(--s) * 1vh) calc(1.6 * var(--s) * 1vw);
-}
-.tv-app .tab-btn.active {
-  background: transparent;
-  color: #fff;
-  border-color: #fff;
-}
-.tv-app .topbar-logo {
-  position: absolute;
-  left: calc(2.6 * var(--s) * 1vw);
-  top: calc(6.8 * var(--s) * 1vh);
-  height: calc(3.3 * var(--s) * 1vw);
-}
 .tv-clock { display: none; }
 .tv-app .tv-clock {
   display: block;
-  position: absolute;
-  right: calc(4 * var(--s) * 1vw);
-  top: calc(7.6 * var(--s) * 1vh);
   font-size: calc(1.4 * var(--s) * 1vw);
   color: rgba(255,255,255,0.78);
 }
-
-
-/* --- Left icon rail: profile, search, active streams ---------------------- */
-.tv-app #controlCenterBtn,
-.tv-app #searchWrap,
-.tv-app #appSwitcherBtn {
-  position: absolute;
-  left: calc(2.6 * var(--s) * 1vw);
-  margin: 0;
-}
-.tv-app #controlCenterBtn {
-  top: calc(43 * var(--s) * 1vh);
-  width: calc(3.3 * var(--s) * 1vw); height: calc(3.3 * var(--s) * 1vw);
-  padding: 0;
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: #f08a4b;
-  color: #121212;
-  border: none;
-}
-.tv-app #activeProfileName { display: block; font-size: 0; line-height: 1; }
-.tv-app #activeProfileName::first-letter { font-size: calc(1.6 * var(--s) * 1vw); font-weight: 700; }
-.tv-app #searchWrap { top: calc(50 * var(--s) * 1vh); }
-.tv-app #searchBtn { width: calc(3.3 * var(--s) * 1vw); height: calc(3.3 * var(--s) * 1vw); background: transparent; }
-.tv-app #appSwitcherBtn {
-  top: calc(57 * var(--s) * 1vh);
-  width: calc(3.3 * var(--s) * 1vw); height: calc(3.3 * var(--s) * 1vw);
-  background: transparent;
-  border-radius: 50%;
-  font-size: calc(1.7 * var(--s) * 1vw);
-}
-.tv-app #genreFilterBtn { position: absolute; }
-/* --- Slim pill bar (landscape): avatar, search, streams, tabs ... clock ---
-   Replaces the old left rail / hamburger. The bar tucks away (html.tv-nav-hidden)
-   once focus moves into the rows and returns when focus comes back up. */
-@media (orientation: landscape), (min-width: 701px) {
-  .tv-app .topbar {
-    display: flex; align-items: center;
-    gap: calc(0.9 * var(--s) * 1vw);
-    padding: calc(3 * var(--s) * 1vh) var(--tv-inset) 0;
-    transition: transform .22s ease, opacity .22s ease;
-  }
-  .tv-app.tv-nav-hidden .topbar { transform: translateY(-130%); opacity: 0; }
-  .tv-app .topbar-logo { position: static; order: 0; height: calc(4.6 * var(--s) * 1vw); margin-right: calc(0.4 * var(--s) * 1vw); }
-  .tv-app #controlCenterBtn { position: static; order: 1; margin: 0; }
-  .tv-app #searchWrap { position: static; order: 2; margin: 0; }
-  .tv-app #appSwitcherBtn { position: static; order: 3; margin: 0; }
-  .tv-app .top-tabs { position: static; order: 4; margin: 0 0 0 calc(0.4 * var(--s) * 1vw); }
-  .tv-app .topbar-spacer { order: 5; }
-  .tv-app #genreFilterBtn { position: static; order: 6; }
-  .tv-app .tv-clock { position: static; order: 7; }
-  .tv-app #searchBtn,
-  .tv-app #appSwitcherBtn {
-    width: calc(3.3 * var(--s) * 1vw); height: calc(3.3 * var(--s) * 1vw);
-    border-radius: 50%; background: rgba(255,255,255,0.12); border: 0;
-  }
-  .tv-app #searchBtn svg { width: calc(1.5 * var(--s) * 1vw); height: calc(1.5 * var(--s) * 1vw); }
-  .tv-app #searchWrap.open #search { width: calc(22 * var(--s) * 1vw); font-size: calc(1.4 * var(--s) * 1vw); }
-  .tv-app .tab-btn.active { background: rgba(255,255,255,0.18); border-color: transparent; }
-}
-
 
 /* --- Rows: start at about the screen's midpoint, next row peeks in ------- */
 .tv-app .rows {
@@ -3144,20 +2968,7 @@ html.tv-app { --s: 0.8; }
 .tv-app .grid { padding-left: var(--tv-inset); padding-right: var(--tv-inset); }
 @media (orientation: portrait) and (max-width: 700px) {
   .tv-app { --tv-inset: 5vw; --card-radius: 2.4vw; }
-  .tv-app .topbar { min-height: 15vh; }
-  .tv-app .topbar-logo { left: 5vw; top: 2.4vh; height: 9vw; }
   .tv-app .tv-clock { display: none; }
-  .tv-app .top-tabs { left: 5vw; top: 8.6vh; gap: 1vw; }
-  .tv-app .tab-btn { font-size: 3.7vw; padding: 0.7vh 3.6vw; }
-  .tv-app #controlCenterBtn,
-  .tv-app #searchWrap,
-  .tv-app #appSwitcherBtn { left: auto; top: 2.4vh; }
-  .tv-app #controlCenterBtn { right: 5vw; width: 9vw; height: 9vw; }
-  .tv-app #activeProfileName::first-letter { font-size: 4.2vw; }
-  .tv-app #searchWrap { right: 16vw; }
-  .tv-app #searchBtn { width: 9vw; height: 9vw; }
-  .tv-app #appSwitcherBtn { right: 27vw; width: 9vw; height: 9vw; font-size: 4.4vw; }
-  .tv-app #genreFilterBtn { right: 5vw; top: 8.8vh; }
 
   .tv-app .hero-content { padding: 20vh 5vw 0; max-width: 100vw; }
   .tv-app .hero-content h2 { font-size: 8.4vw; max-width: 90vw; }
@@ -3315,11 +3126,7 @@ html.tv-app { --s: 0.8; }
   .tv-app .otd-card .otd-reason { font-size: 2.8vw; padding: 3vh 2vw 1vh; }
 }
 
-/* TV: the profile badge shows the chosen avatar (round, no orange fill), and
-   the shelves scroll without a visible scrollbar. */
-.tv-app #controlCenterBtn.has-img { background: transparent; overflow: hidden; }
-.tv-app #controlCenterBtn.has-img #activeProfileName { font-size: inherit; width: 100%; height: 100%; display: block; }
-.tv-app #controlCenterBtn.has-img .avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* TV: the shelves scroll without a visible scrollbar. */
 .tv-app .shelf-track,
 .tv-app .rows,
 .tv-app .movie-detail-overlay { scrollbar-width: none; -ms-overflow-style: none; }
@@ -3523,4 +3330,133 @@ html.tv-app { --s: 0.8; }
   .tv-app .browse-tile { --tile-w: 44vw; flex: 0 0 44vw; width: 44vw; border-radius: 3vw; }
   .tv-app .browse-tile-label { font-size: 4.6vw; }
   .tv-app .browse-tile-sub { font-size: 3vw; }
+}
+
+/* ==========================================================================
+   Top bar and VYZN menu
+   One row, one control height (--bar-h), and the same left/right margins
+   (--page-x) as the hero text, shelf titles and grid below it.
+   ========================================================================== */
+:root { --bar-h: 40px; --page-x: 40px; }
+.topbar { padding: 16px var(--page-x); gap: 20px; flex-wrap: nowrap; }
+.grid { padding-left: var(--page-x); padding-right: var(--page-x); }
+.top-tabs { flex-wrap: nowrap; gap: 4px; margin: 0; }
+.tab-btn, .genre-filter-btn {
+  height: var(--bar-h); padding: 0 18px; border: 0; border-radius: 999px;
+  font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap;
+}
+.tab-btn { background: transparent; color: #d2d2da; }
+.tab-btn.active { background: rgba(255,255,255,0.18); color: #fff; font-weight: 600; }
+.search-btn { flex: none; width: var(--bar-h); height: var(--bar-h); border: 0; border-radius: 50%; background: rgba(255,255,255,0.12); }
+.search-wrap #search { height: var(--bar-h); box-sizing: border-box; }
+
+/* The mark's own file has wide empty margins; crop to the artwork so it lines
+   up with the text below. */
+.vyzn-menu-btn {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  height: var(--bar-h); padding: 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.topbar-logo { display: block; position: relative; overflow: hidden; width: calc(var(--bar-h) * 0.95); height: calc(var(--bar-h) * 0.95); }
+.topbar-logo img { position: absolute; left: -38.9%; top: -56.25%; width: 177.8%; height: 177.8%; max-width: none; }
+.vyzn-menu-caret { flex: none; width: calc(var(--bar-h) * 0.4); height: calc(var(--bar-h) * 0.4); transition: transform 0.2s ease; }
+.vyzn-menu-btn[aria-expanded="true"] .vyzn-menu-caret { transform: rotate(180deg); }
+
+.control-center-scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 220; background: rgba(0,0,0,0.5); animation: vm-fade 0.2s ease; }
+.menu-open .app-nav { z-index: 221; }
+.vyzn-menu {
+  --vm: 1px;
+  position: fixed; z-index: 222; box-sizing: border-box;
+  width: calc(340 * var(--vm)); max-width: calc(100vw - 2 * var(--page-x));
+  padding: calc(8 * var(--vm)); overflow-y: auto;
+  border-radius: calc(18 * var(--vm)); background: #242428; color: var(--text);
+  border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  transform-origin: 20px 0; animation: vm-pop 0.2s var(--ease);
+  scrollbar-width: none;
+}
+.vyzn-menu::-webkit-scrollbar { display: none; }
+@keyframes vm-pop { from { opacity: 0; transform: translateY(-8px) scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes vm-fade { from { opacity: 0; } to { opacity: 1; } }
+.vm-row, .vm-profile {
+  display: flex; align-items: center; width: 100%; box-sizing: border-box;
+  border: 0; background: transparent; color: var(--text); font-family: inherit; text-align: left; cursor: pointer;
+}
+.vm-row { gap: calc(14 * var(--vm)); height: calc(46 * var(--vm)); padding: 0 calc(14 * var(--vm)); border-radius: calc(10 * var(--vm)); font-size: calc(16 * var(--vm)); font-weight: 500; }
+.vm-profile { gap: calc(14 * var(--vm)); height: calc(64 * var(--vm)); padding: 0 calc(14 * var(--vm)) 0 calc(10 * var(--vm)); border-radius: calc(12 * var(--vm)); background: rgba(255,255,255,0.06); }
+.vm-row svg, .vm-profile svg { flex: none; width: calc(20 * var(--vm)); height: calc(20 * var(--vm)); }
+.vm-row .vm-caret, .vm-profile .vm-caret { width: calc(16 * var(--vm)); height: calc(16 * var(--vm)); transition: transform 0.2s ease; }
+[aria-expanded="true"] > .vm-caret { transform: rotate(180deg); }
+.vm-label { flex: 1; min-width: 0; }
+.vm-name, .vm-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-name { font-size: calc(17 * var(--vm)); font-weight: 700; }
+.vm-sub { margin-top: calc(2 * var(--vm)); font-size: calc(14 * var(--vm)); }
+.vm-sub, .vm-value { color: #b4b5c0; }
+.vm-value { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14 * var(--vm)); }
+.vm-profile .cc-profile-avatar { width: calc(44 * var(--vm)); height: calc(44 * var(--vm)); border-radius: 50%; font-size: calc(18 * var(--vm)); }
+.vm-profile .cc-profile-avatar.has-img { background: #4a3350; }
+.vm-line { height: 1px; margin: calc(6 * var(--vm)) calc(14 * var(--vm)); background: rgba(255,255,255,0.12); }
+.vm-note { padding: 0 calc(14 * var(--vm)) calc(6 * var(--vm)) calc(48 * var(--vm)); font-size: calc(13 * var(--vm)); color: #b4b5c0; }
+.vm-note:empty { display: none; }
+.vm-panel { padding: calc(8 * var(--vm)); animation: vm-fade 0.2s ease; font-size: calc(14 * var(--vm)); }
+.vm-panel .cc-profile-row, .vm-panel .cc-server-row, .vm-panel .btn-secondary { font-size: calc(14 * var(--vm)); }
+.vm-panel .settings-system-info { font-size: calc(13 * var(--vm)); }
+.vm-row:hover, .vm-profile:hover { background: rgba(255,255,255,0.1); }
+.vm-row:disabled { opacity: 0.5; }
+.tv-app .vm-row:focus, .tv-app .vm-profile:focus { outline: none; background: #f5f5f7; color: #121212; }
+.tv-app .vm-row:focus .vm-value, .tv-app .vm-profile:focus .vm-sub { color: #3a3a40; }
+
+/* Solid once the page (the Movies/TV grid) scrolls underneath it */
+.topbar::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; background: rgba(18,18,18,0.94); opacity: 0; transition: opacity 0.2s ease; }
+.page-scrolled .topbar::before { opacity: 1; }
+.topbar { z-index: 0; }
+
+/* TV sizes follow the TV scale (--s) */
+.tv-app { --page-x: var(--tv-inset); }
+@media (orientation: landscape), (min-width: 701px) {
+  .tv-app { --bar-h: calc(3.9 * var(--s) * 1vw); }
+  .tv-app .topbar { padding: calc(4.6 * var(--s) * 1vh) var(--page-x) 0; gap: calc(1.9 * var(--s) * 1vw); transition: transform 0.32s var(--glide), opacity 0.24s ease; }
+  .tv-app.tv-nav-hidden .topbar { transform: translateY(-130%); opacity: 0; }
+  .tv-app .top-tabs { gap: calc(0.4 * var(--s) * 1vw); }
+  .tv-app .tab-btn, .tv-app .genre-filter-btn { font-size: calc(1.65 * var(--s) * 1vw); padding: 0 calc(1.75 * var(--s) * 1vw); }
+  .tv-app .genre-filter-caret { font-size: 0.7em; }
+  .tv-app .tv-clock { font-size: calc(1.65 * var(--s) * 1vw); }
+  .tv-app #searchBtn svg { width: 50%; height: 50%; }
+  .tv-app #searchWrap.open #search { width: calc(22 * var(--s) * 1vw); font-size: calc(1.4 * var(--s) * 1vw); }
+  .tv-app .vyzn-menu { --vm: calc(0.0977 * var(--s) * 1vw); }
+}
+
+/* Phones: one row; the menu sits snug under the logo */
+@media (max-width: 640px) {
+  :root { --page-x: 18px; --bar-h: 44px; }
+  .tv-app { --page-x: var(--tv-inset); --bar-h: 44px; }
+  .topbar { flex-wrap: wrap; padding: 18px var(--page-x) 10px; gap: 8px 4px; }
+  .topbar-logo { width: 38px; height: 38px; }
+  .vyzn-menu-caret { width: 16px; height: 16px; }
+  .top-tabs { margin-left: 6px; gap: 0; }
+  .tab-btn { padding: 0 11px; }
+  .search-btn { width: 40px; height: 40px; }
+  .genre-filter-btn { order: 9; height: 36px; font-size: 13px; }
+  .topbar.searching .top-tabs { display: none; }
+  .search-wrap.open { flex: 1 1 120px; }
+  .vyzn-menu { width: calc(100vw - 2 * var(--page-x)); }
+  .vm-row { height: 48px; }
+}
+
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+:root { --glide: cubic-bezier(0.22, 0.8, 0.24, 1); }
+/* Set by app.js while moving between rows with the remote or arrow keys. */
+.tv-app .rows > .shelf > * { transition: opacity 0.3s ease; }
+.tv-app .rows > .shelf.row-past > * { opacity: 0; }
+.tv-app .rows > .shelf.row-next > * { opacity: 0.5; }
+.hero-backdrop.fading-in { animation: vm-fade 0.5s ease both; }
+@keyframes hero-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.hero-content.hero-in { animation: hero-in 0.36s var(--glide); }
+.grid.view-in { animation: vm-fade 0.36s ease; }
+.movie-detail-overlay, .show-detail-overlay, .app-switcher-overlay { animation: vm-fade 0.25s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .vyzn-menu, .control-center-scrim, .vm-panel, .hero-backdrop.fading-in, .hero-content.hero-in, .grid.view-in,
+  .movie-detail-overlay, .show-detail-overlay, .app-switcher-overlay { animation: none; }
+  .tv-app .topbar, .tv-app .rows > .shelf > *, .vyzn-menu-caret, .vm-caret { transition: none; }
 }

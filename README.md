@@ -552,6 +552,10 @@ The frontend borrows several Apple TV (tvOS) interaction patterns:
   the Movie Detail page's "More Like This" shelf never hijacks the Home
   hero sitting hidden underneath it. Moving off a card reverts to the
   default hero after a short delay.
+- **VYZN menu (0.18.0)**: the logo is now the menu button. Profile, active
+  streams, server, scan, settings, system info, admin and sign out live in one
+  menu under it, replacing the slide-out panel described next. D-pad
+  scrolling is animated in app.js (`glideScroll()`).
 - **Control Center**: a right-side slide-out glass panel (heavy
   `backdrop-filter: blur(30px)`), opened from the profile button in the
   header, the "C" keyboard shortcut, or closed with Escape/clicking the

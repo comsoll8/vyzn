@@ -123,8 +123,7 @@ function loadingMarkup(text, opts = {}) {
     ${text ? `<p class="loading-state-text">${text}</p>` : ''}
   </div>`;
 }
-const controlCenterBtn = document.getElementById('controlCenterBtn');
-const activeProfileNameEl = document.getElementById('activeProfileName');
+const vyznMenuBtn = document.getElementById('vyznMenuBtn');
 const appSwitcherBtn = document.getElementById('appSwitcherBtn');
 
 const genreFilterBtn = document.getElementById('genreFilterBtn');
@@ -139,10 +138,9 @@ const heroYearEl = document.getElementById('heroYear');
 const heroDurationEl = document.getElementById('heroDuration');
 const heroContentEl = document.querySelector('.hero-content');
 
-// Control Center (slide-out glass panel)
+// Control Center (the menu under the VYZN logo)
 const controlCenterScrimEl = document.getElementById('controlCenterScrim');
 const controlCenterEl = document.getElementById('controlCenter');
-const closeControlCenterBtn = document.getElementById('closeControlCenter');
 const ccProfileListEl = document.getElementById('ccProfileList');
 const ccSwitchToGateBtn = document.getElementById('ccSwitchToGateBtn');
 const ccRescanBtn = document.getElementById('ccRescanBtn');
@@ -549,7 +547,8 @@ function focusInDirection(direction) {
     // TV: the first Down press should land on the content (first poster),
     // not on the top bar or the left rail — Left reaches the rail.
     const firstCard = isTv && direction === 'down' ? candidates.find((el) => el.matches('.shelf-track .card, .grid .card')) : null;
-    (firstCard || candidates[0]).focus();
+    (firstCard || candidates[0]).focus({ preventScroll: true });
+    dimOtherRows(firstCard || candidates[0]);
     if (firstCard) bringIntoViewManually(firstCard);
     return;
   }
@@ -578,7 +577,9 @@ function focusInDirection(direction) {
   }
 
   if (best) {
-    best.focus();
+    // preventScroll: the browser would jump straight there; we glide instead.
+    best.focus({ preventScroll: true });
+    dimOtherRows(best);
     // Deliberately NOT best.scrollIntoView() — on at least one real
     // Android TV box, calling scrollIntoView() on an element inside our
     // own overflow:auto containers (.rows, .shelf-track) silently did
@@ -600,10 +601,12 @@ function focusInDirection(direction) {
       // guarantees the title is always fully visible — the trade-off is
       // that a shelf taller than one screen has its BOTTOM trimmed
       // instead, which reads as "scroll for more", not a clipped label.
-      scrollShelfToTop(best.closest('.shelf'));
+      const shelf = best.closest('.shelf');
+      scrollShelfToTop(shelf);
       // Still need horizontal (shelf-track) positioning for whichever
       // card ended up focused — scrollShelfToTop only handles .rows.
-      bringIntoViewManually(best, { vertical: false });
+      // Anything outside a shelf (menus, settings, the grid) needs both.
+      bringIntoViewManually(best, { vertical: !shelf });
     } else {
       bringIntoViewManually(best);
     }
@@ -614,7 +617,7 @@ function focusInDirection(direction) {
     // back. Whenever focus lands in the hero, show the top of the page.
     if (best.closest('.movie-detail-header')) {
       const overlay = best.closest('.movie-detail-overlay');
-      if (overlay) overlay.scrollTop = 0;
+      if (overlay) glideScroll(overlay, 'scrollTop', 0);
     }
   }
 }
@@ -639,15 +642,78 @@ function bringIntoViewManually(el, { vertical = true } = {}) {
       const elRect = el.getBoundingClientRect();
       const containerRect = node.getBoundingClientRect();
       if (canScrollY) {
-        if (elRect.top < containerRect.top) node.scrollTop -= (containerRect.top - elRect.top);
-        else if (elRect.bottom > containerRect.bottom) node.scrollTop += (elRect.bottom - containerRect.bottom);
+        glideToCenter(node, elRect, containerRect.top, containerRect.bottom);
       }
       if (canScrollX) {
-        if (elRect.left < containerRect.left) node.scrollLeft -= (containerRect.left - elRect.left);
-        else if (elRect.right > containerRect.right) node.scrollLeft += (elRect.right - containerRect.right);
+        // Stop at the track's own padding, so the focus ring isn't clipped.
+        const pad = parseFloat(cs.paddingLeft) || 0;
+        if (elRect.left < containerRect.left + pad) glideScroll(node, 'scrollLeft', node.scrollLeft + elRect.left - containerRect.left - pad);
+        else if (elRect.right > containerRect.right - pad) glideScroll(node, 'scrollLeft', node.scrollLeft + elRect.right - containerRect.right + pad);
       }
     }
+    if (cs.position === 'fixed') return; // an overlay: the page behind it stays put
     node = node.parentElement;
+  }
+  if (vertical) glideToCenter(document.scrollingElement, el.getBoundingClientRect(), appNavEl.offsetHeight, window.innerHeight);
+}
+
+// Animated scrolling for the remote and arrow keys. Re-aiming mid-glide (a
+// held key) just starts a new glide from wherever the last one got to.
+const GLIDE_MS = 360;
+const glides = new Map(); // node -> { scrollTop?: rafId, scrollLeft?: rafId }
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function glideScroll(node, prop, target) {
+  const running = glides.get(node) || {};
+  glides.set(node, running);
+  cancelAnimationFrame(running[prop]);
+  const size = prop === 'scrollTop' ? node.scrollHeight - node.clientHeight : node.scrollWidth - node.clientWidth;
+  const to = Math.max(0, Math.min(size, target));
+  const from = node[prop];
+  if (reducedMotion.matches || Math.abs(to - from) < 1) { node[prop] = to; return; }
+  let start = null;
+  const step = (now) => {
+    if (start === null) start = now;
+    const t = Math.min(1, (now - start) / GLIDE_MS);
+    node[prop] = from + (to - from) * (1 - Math.pow(1 - t, 3));
+    if (t < 1) running[prop] = requestAnimationFrame(step);
+  };
+  running[prop] = requestAnimationFrame(step);
+}
+
+// Scrolls only if `rect` isn't fully between top and bottom, and then centres
+// it (or shows its top, if it's taller than the space).
+function glideToCenter(node, rect, top, bottom) {
+  if (rect.top >= top && rect.bottom <= bottom) return;
+  const offset = Math.max(0, (bottom - top - rect.height) / 2);
+  glideScroll(node, 'scrollTop', node.scrollTop + rect.top - top - offset);
+}
+
+// A finger or a wheel takes over straight away.
+function stopGlides() {
+  for (const running of glides.values()) { cancelAnimationFrame(running.scrollTop); cancelAnimationFrame(running.scrollLeft); }
+  glides.clear();
+  clearRowDimming();
+}
+window.addEventListener('scroll', () => {
+  document.documentElement.classList.toggle('page-scrolled', window.scrollY > 4);
+}, { passive: true });
+document.addEventListener('wheel', stopGlides, { passive: true, capture: true });
+document.addEventListener('touchstart', stopGlides, { passive: true, capture: true });
+
+// TV: the row you're on stays bright, the ones after it dim, and the ones
+// before it fade out as they slide away.
+function clearRowDimming() {
+  rowsEl.querySelectorAll('.row-past, .row-next').forEach((el) => el.classList.remove('row-past', 'row-next'));
+}
+function dimOtherRows(el) {
+  const current = el.closest('.rows > .shelf');
+  if (!current) { clearRowDimming(); return; }
+  let past = true;
+  for (const shelf of rowsEl.children) {
+    if (shelf === current) past = false;
+    shelf.classList.toggle('row-past', past && shelf !== current);
+    shelf.classList.toggle('row-next', !past && shelf !== current);
   }
 }
 
@@ -674,7 +740,7 @@ function scrollShelfToTop(el) {
       // this function was just introduced to fix. Aligning to the
       // padding-adjusted CONTENT edge instead is what actually avoids it.
       const paddingTop = parseFloat(cs.paddingTop) || 0;
-      node.scrollTop += (elRect.top - (containerRect.top + paddingTop));
+      glideScroll(node, 'scrollTop', node.scrollTop + elRect.top - (containerRect.top + paddingTop));
       return;
     }
     node = node.parentElement;
@@ -801,16 +867,13 @@ function renderProfileList(profiles) {
   }
 }
 
-// Top-bar profile button. Desktop/phone browsers show the profile's name;
-// the TV app shows the profile's chosen avatar as a round badge (falling
-// back to the first letter when no avatar is set).
+// The profile row at the top of the VYZN menu.
 function paintActiveProfile(profile) {
   if (!profile) return;
-  const useImg = document.documentElement.classList.contains('tv-app') && hasAvatarImg(profile);
-  controlCenterBtn.classList.toggle('has-img', useImg);
-  controlCenterBtn.setAttribute('aria-label', profile.name);
-  if (useImg) activeProfileNameEl.innerHTML = avatarInner(profile);
-  else activeProfileNameEl.textContent = profile.name;
+  const avatarEl = document.getElementById('ccActiveAvatar');
+  avatarEl.classList.toggle('has-img', hasAvatarImg(profile));
+  avatarEl.innerHTML = avatarInner(profile);
+  document.getElementById('ccActiveName').textContent = profile.name;
 }
 
 function selectProfile(profile) {
@@ -850,7 +913,10 @@ newProfileForm.addEventListener('submit', async (e) => {
   selectProfile(profile);
 });
 
-controlCenterBtn.addEventListener('click', () => openControlCenter());
+vyznMenuBtn.addEventListener('click', () => {
+  if (controlCenterEl.classList.contains('hidden')) openControlCenter();
+  else closeControlCenter();
+});
 
 document.getElementById('ccChangeAvatarBtn').addEventListener('click', () => {
   const p = state.profile;
@@ -1181,9 +1247,12 @@ function setHero(item, kind) {
   }
   const effectiveKind = kind || item.kind || 'movie';
   heroEl.classList.remove('hidden');
-  heroEl.querySelector('.hero-backdrop').style.backgroundImage = item.backdrop_url
-    ? `url(${item.backdrop_url})`
-    : 'none';
+  const shownKey = `${effectiveKind}:${item.id}`;
+  if (shownKey !== heroShownKey) {
+    heroShownKey = shownKey;
+    setHeroArt(item.backdrop_url);
+    replayAnimation(heroContentEl, 'hero-in');
+  }
   heroTitleEl.textContent = item.tmdb_matched_title || item.title;
   const tagEl = document.getElementById('heroTag');
   if (tagEl) {
@@ -1247,6 +1316,33 @@ function previewHero(item, kind) {
   if (!isHomeIdle()) return;
   clearTimeout(heroRevertTimer);
   setHero(item, kind);
+}
+
+// Fades the hero over to the next title. The new artwork is loaded first and
+// laid over the old one, so moving along a row never flashes an empty banner.
+let heroShownKey = null;
+let heroArtToken = 0;
+function setHeroArt(url) {
+  const token = ++heroArtToken;
+  const show = () => {
+    if (token !== heroArtToken) return;
+    const old = heroEl.querySelectorAll('.hero-backdrop');
+    const next = document.createElement('div');
+    next.className = 'hero-backdrop fading-in';
+    next.style.backgroundImage = url ? `url(${url})` : 'none';
+    next.style.backgroundColor = url ? '' : 'var(--bg)';
+    old[old.length - 1].after(next);
+    setTimeout(() => { old.forEach((el) => el.remove()); next.classList.remove('fading-in'); }, 520);
+  };
+  if (!url) { show(); return; }
+  const img = new Image();
+  img.onload = img.onerror = show;
+  img.src = url;
+}
+function replayAnimation(el, className) {
+  el.classList.remove(className);
+  void el.offsetWidth; // restart it
+  el.classList.add(className);
 }
 
 function scheduleHeroRevert() {
@@ -2811,12 +2907,9 @@ function render() {
   if (!showGenrePills) closeGenreFilter();
 
   if (state.tab === 'home' && !state.query) {
-    renderHome();
-  } else if (state.tab === 'tv') {
-    renderTvGrid();
-  } else {
-    renderGrid();
+    return renderHome();
   }
+  return state.tab === 'tv' ? renderTvGrid() : renderGrid();
 }
 
 async function loadLibrary() {
@@ -3576,7 +3669,7 @@ playerReplayBtn.addEventListener('click', () => {
   }
 });
 
-// --- Control Center (slide-out glass panel) -------------------------------
+// --- Control Center (the menu under the VYZN logo) -------------------------------
 
 function ccProfileRow(profile) {
   const row = document.createElement('button');
@@ -3604,10 +3697,35 @@ async function switchProfileInstant(profile) {
   await loadLibrary();
 }
 
+// Hangs the menu under the logo. Offsets rather than getBoundingClientRect():
+// the TV bar may still be sliding back in.
+function positionControlCenter() {
+  if (controlCenterEl.classList.contains('hidden')) return;
+  const phone = window.innerWidth <= 640;
+  const top = vyznMenuBtn.offsetTop + vyznMenuBtn.offsetHeight + (phone ? -7 : 12);
+  controlCenterEl.style.left = `${vyznMenuBtn.offsetLeft}px`;
+  controlCenterEl.style.top = `${top}px`;
+  controlCenterEl.style.maxHeight = `${window.innerHeight - top - 16}px`;
+}
+
+async function renderCcStreamCount() {
+  const el = document.getElementById('ccStreamCount');
+  el.textContent = '';
+  const jobs = await fetchJson('/api/streams/active');
+  if (Array.isArray(jobs) && jobs.length) el.textContent = `${jobs.length} playing`;
+}
+
 function openControlCenter() {
+  document.documentElement.classList.remove('tv-nav-hidden');
+  document.documentElement.classList.add('menu-open');
+  vyznMenuBtn.setAttribute('aria-expanded', 'true');
   controlCenterScrimEl.classList.remove('hidden');
   controlCenterEl.classList.remove('hidden');
-  ccSystemInfoPanelEl.classList.add('hidden');
+  controlCenterEl.scrollTop = 0;
+  for (const [btn, panel] of ccPanels) setPanelOpen(btn, panel, false);
+  positionControlCenter();
+  document.getElementById('ccProfileToggle').focus({ preventScroll: true });
+  renderCcStreamCount();
   ccScanInfoEl.textContent = '';
   renderCcProfiles();
   renderCcServers();
@@ -3615,16 +3733,31 @@ function openControlCenter() {
 }
 
 function hideControlCenterInternal() {
+  const hadFocus = controlCenterEl.contains(document.activeElement);
   controlCenterScrimEl.classList.add('hidden');
   controlCenterEl.classList.add('hidden');
+  document.documentElement.classList.remove('menu-open');
+  vyznMenuBtn.setAttribute('aria-expanded', 'false');
+  if (hadFocus) vyznMenuBtn.focus({ preventScroll: true });
 }
 
 function closeControlCenter() {
   exitOverlay(hideControlCenterInternal);
 }
 
-closeControlCenterBtn.addEventListener('click', closeControlCenter);
 controlCenterScrimEl.addEventListener('click', closeControlCenter);
+window.addEventListener('resize', positionControlCenter);
+
+// A row that opens a panel in place, right underneath it.
+function setPanelOpen(btn, panel, open) {
+  panel.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', String(open));
+}
+const ccPanels = [['ccProfileToggle', 'ccProfilePanel'], ['ccServerToggle', 'ccServerPanel'], ['ccSystemInfoBtn', 'ccSystemInfoPanel']]
+  .map((ids) => ids.map((id) => document.getElementById(id)));
+for (const [btn, panel] of ccPanels) {
+  btn.addEventListener('click', () => setPanelOpen(btn, panel, panel.classList.contains('hidden')));
+}
 
 ccRescanBtn.addEventListener('click', async () => {
   ccRescanBtn.disabled = true;
@@ -3646,9 +3779,7 @@ ccSettingsBtn.addEventListener('click', () => {
 });
 
 ccSystemInfoBtn.addEventListener('click', async () => {
-  const willShow = ccSystemInfoPanelEl.classList.contains('hidden');
-  ccSystemInfoPanelEl.classList.toggle('hidden', !willShow);
-  if (!willShow) return;
+  if (ccSystemInfoPanelEl.classList.contains('hidden')) return; // just closed (see ccPanels)
   const info = await fetchJson('/api/settings');
   if (!info || !info.counts) {
     ccSystemInfoEl.innerHTML = '<dt>Error</dt><dd>Could not load server info.</dd>';
@@ -3746,7 +3877,10 @@ function closeAppSwitcher() {
   exitOverlay(hideAppSwitcherInternal);
 }
 
-appSwitcherBtn.addEventListener('click', openAppSwitcher);
+appSwitcherBtn.addEventListener('click', () => {
+  hideControlCenterInternal();
+  openAppSwitcher();
+});
 closeAppSwitcherBtn.addEventListener('click', closeAppSwitcher);
 appSwitcherOverlayEl.addEventListener('click', (e) => {
   if (e.target === appSwitcherOverlayEl) closeAppSwitcher();
@@ -3835,6 +3969,7 @@ async function renderCcServers() {
   } catch { isAdminUser = false; }
   ccServerSectionEl.classList.toggle('hidden', linkedServers.length === 0 && !isAdminUser);
   ccServerManageBtn.classList.toggle('hidden', !isAdminUser);
+  document.getElementById('ccServerCurrent').textContent = state.server ? state.server.name : 'This server';
   ccServerListEl.innerHTML = '';
   ccServerListEl.appendChild(serverRow('This server', null, !state.server, () => switchServer(null)));
   for (const s of linkedServers) {
@@ -3981,7 +4116,9 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
     btn.classList.add('active');
     state.tab = btn.dataset.tab;
     resetGenreFilter();
-    render();
+    clearRowDimming();
+    window.scrollTo(0, 0);
+    Promise.resolve(render()).then(() => replayAnimation(gridEl, 'view-in'));
   });
 });
 
@@ -4010,11 +4147,13 @@ const searchWrapEl = document.getElementById('searchWrap');
 const searchBtnEl = document.getElementById('searchBtn');
 function openSearch() {
   searchWrapEl.classList.add('open');
+  searchWrapEl.parentElement.classList.add('searching');
   searchBtnEl.setAttribute('aria-expanded', 'true');
   searchEl.focus();
 }
 function closeSearch() {
   searchWrapEl.classList.remove('open');
+  searchWrapEl.parentElement.classList.remove('searching');
   searchBtnEl.setAttribute('aria-expanded', 'false');
 }
 function clearSearch() {

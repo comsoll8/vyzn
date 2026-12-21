@@ -118,7 +118,12 @@
              app.js — see settingsScanProgressWrap below for the actual
              percent/stage text, which now lives in Settings instead of a
              bar across the top of every page. -->
-        <img id="topbarLogo" src="/assets/vyzn-mark.svg" alt="VYZN" class="topbar-logo" />
+        <!-- The logo is the menu button: profile, streams, server, settings...
+             all live in the menu it opens (#controlCenter below). -->
+        <button id="vyznMenuBtn" class="vyzn-menu-btn" type="button" aria-label="VYZN menu" aria-haspopup="true" aria-expanded="false" aria-controls="controlCenter">
+          <span class="topbar-logo"><img id="topbarLogo" src="/assets/vyzn-mark.svg" alt="" /></span>
+          <svg class="vyzn-menu-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
         <!-- Pill tabs live right in the topbar (same look as the admin
              dashboard's tabs); the old hamburger drawer is gone. -->
         <nav class="top-tabs" id="topTabs" aria-label="Library sections">
@@ -127,7 +132,6 @@
           <button class="tab-btn" data-tab="tv">TV Shows</button>
         </nav>
         <div class="topbar-spacer"></div>
-        <div id="tvClock" class="tv-clock" aria-hidden="true"></div>
         <!-- Collapsed to just a magnifier; click (or OK on the remote) to
              open the field, which closes again when it loses focus empty. -->
         <div id="searchWrap" class="search-wrap">
@@ -147,11 +151,7 @@
           <span id="genreFilterLabel">All Genres</span><span class="genre-filter-caret">▾</span>
         </button>
         <nav id="genrePills" class="genre-pills hidden"></nav>
-
-        <button id="appSwitcherBtn" class="icon-btn" title="Active Streams" aria-label="Active Streams">▤</button>
-        <button id="controlCenterBtn" class="profile-btn" title="Control Center">
-          <span id="activeProfileName"></span>
-        </button>
+        <div id="tvClock" class="tv-clock" aria-hidden="true"></div>
 
       </header>
     </div>
@@ -424,27 +424,28 @@
     </div>
   </div>
 
-  <!-- Control Center: right-side slide-out panel (profile switcher, quick
-       actions), opened from the profile avatar button in the top-right. -->
+  <!-- The VYZN menu ("Control Center" in the code): opened from the logo,
+       hangs right under it. Rows with a caret open in place. -->
   <div id="controlCenterScrim" class="control-center-scrim hidden"></div>
-  <aside id="controlCenter" class="control-center hidden">
-    <button id="closeControlCenter" class="close-btn" aria-label="Close">&times;</button>
-    <h2>Control Center</h2>
-
-    <section class="cc-section">
-      <h3>Switch Profile</h3>
+  <div id="controlCenter" class="vyzn-menu hidden" role="dialog" aria-label="VYZN menu">
+    <button id="ccProfileToggle" class="vm-profile" type="button" aria-expanded="false" aria-controls="ccProfilePanel">
+      <span id="ccActiveAvatar" class="cc-profile-avatar"></span>
+      <span class="vm-label"><span id="ccActiveName" class="vm-name"></span><span class="vm-sub">Switch profile</span></span>
+      <svg class="vm-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div id="ccProfilePanel" class="vm-panel hidden">
       <div id="ccProfileList" class="cc-profile-list"></div>
-      <button id="ccSwitchToGateBtn" class="btn-secondary cc-full-btn">All Profiles</button>
-      <button id="ccAdminBtn" class="btn-secondary cc-full-btn hidden">Admin Dashboard</button>
-      <button id="ccChangeAvatarBtn" class="btn-secondary cc-full-btn">Change Profile Picture</button>
-      <button id="ccSignOutBtn" class="btn-secondary cc-full-btn hidden">Sign Out</button>
-    </section>
-
-    <section class="cc-section hidden" id="ccServerSection">
-      <h3>Server</h3>
-      <div id="ccServerList" class="cc-server-list"></div>
-      <button id="ccServerManageBtn" class="btn-secondary cc-full-btn hidden" type="button" aria-expanded="false">Manage Linked Servers</button>
-      <div id="ccServerManage" class="cc-subpanel hidden">
+      <button id="ccSwitchToGateBtn" class="btn-secondary cc-full-btn" type="button">All Profiles</button>
+      <button id="ccChangeAvatarBtn" class="btn-secondary cc-full-btn" type="button">Change Profile Picture</button>
+    </div>
+    <div class="vm-line"></div>
+    <button id="appSwitcherBtn" class="vm-row" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M10.5 7.5l4 2.5-4 2.5z"/></svg><span class="vm-label">Active streams</span><span id="ccStreamCount" class="vm-value"></span></button>
+    <div id="ccServerSection" class="hidden">
+      <button id="ccServerToggle" class="vm-row" type="button" aria-expanded="false" aria-controls="ccServerPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="vm-label">Server</span><span id="ccServerCurrent" class="vm-value">This server</span><svg class="vm-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div id="ccServerPanel" class="vm-panel hidden">
+        <div id="ccServerList" class="cc-server-list"></div>
+        <button id="ccServerManageBtn" class="btn-secondary cc-full-btn hidden" type="button" aria-expanded="false">Manage Linked Servers</button>
+        <div id="ccServerManage" class="cc-subpanel hidden">
         <h4>Browse another server</h4>
         <div id="ccLinkedList" class="cc-linked-list"></div>
         <input id="ccLinkName" type="text" placeholder="Name (e.g. Cupcake)" autocomplete="off">
@@ -460,22 +461,19 @@
         <div id="ccPeerToken" class="cc-token hidden"></div>
         <p id="ccPeerStatus" class="unmatched-status"></p>
       </div>
-    </section>
-
-    <section class="cc-section">
-      <h3>Quick Actions</h3>
-      <div class="cc-quick-actions">
-        <button id="ccRescanBtn" class="btn-secondary">↻ Scan Library</button>
-        <button id="ccSystemInfoBtn" class="btn-secondary">ⓘ System Info</button>
-        <button id="ccSettingsBtn" class="btn-secondary">⚙ Settings</button>
       </div>
-      <div id="ccScanInfo" class="settings-info"></div>
-
-      <div id="ccSystemInfoPanel" class="cc-subpanel hidden">
-        <dl id="ccSystemInfo" class="settings-system-info"></dl>
-      </div>
-    </section>
-  </aside>
+    </div>
+    <button id="ccRescanBtn" class="vm-row" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 20v-5h-5"/></svg><span class="vm-label">Scan library</span></button>
+    <div id="ccScanInfo" class="vm-note"></div>
+    <div class="vm-line"></div>
+    <button id="ccSettingsBtn" class="vm-row" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span class="vm-label">Settings</span></button>
+    <button id="ccSystemInfoBtn" class="vm-row" type="button" aria-expanded="false" aria-controls="ccSystemInfoPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span class="vm-label">System info</span><svg class="vm-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div id="ccSystemInfoPanel" class="vm-panel hidden">
+      <dl id="ccSystemInfo" class="settings-system-info"></dl>
+    </div>
+    <button id="ccAdminBtn" class="vm-row hidden" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg><span class="vm-label">Admin dashboard</span></button>
+    <button id="ccSignOutBtn" class="vm-row hidden" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M10 12h11M17 8l4 4-4 4"/></svg><span class="vm-label">Sign out</span></button>
+  </div>
 
   <!-- What other devices on this account are playing right now, with remote controls. -->
   <div id="nowPlaying" class="now-playing hidden" aria-live="polite"></div>
