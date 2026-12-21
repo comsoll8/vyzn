@@ -10,4 +10,5 @@
     <string name="load_error_retry">Retry</string>
     <string name="load_error_change_server">Change Server</string>
     <string name="change_server_hint">Long-press Back at any time to change the server address.</string>
+    <string name="press_back_again">Press Back again to exit VYZN</string>
 </resources>

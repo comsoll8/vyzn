@@ -5,11 +5,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.Build
 import android.provider.Settings
 import android.graphics.BitmapFactory
 import android.util.Log
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -103,6 +105,7 @@ class PlayerActivity : AppCompatActivity() {
     private var postPlaybackTriggered: Boolean = false
     private var pendingNextEpisode: NextEpisode? = null
     private var countdownRemaining: Int = 0
+    private var lastInputAt: Long = 0L
 
     private data class NextEpisode(
         val mediaId: Long,
@@ -300,8 +303,9 @@ class PlayerActivity : AppCompatActivity() {
         })
 
         exoPlayer.setMediaItem(mediaItem, (resumeSeconds * 1000).toLong())
-        exoPlayer.prepare()
         exoPlayer.playWhenReady = true
+        exoPlayer.prepare()
+        lastInputAt = SystemClock.elapsedRealtime()
 
         postPlaybackTriggered = false
         startProgressReporting()
@@ -320,6 +324,7 @@ class PlayerActivity : AppCompatActivity() {
         stopPostPlaybackWatcher()
         val runnable = object : Runnable {
             override fun run() {
+                hideStuckControls()
                 checkForPostPlayback()
                 mainHandler.postDelayed(this, POST_PLAYBACK_POLL_MS)
             }
@@ -331,6 +336,23 @@ class PlayerActivity : AppCompatActivity() {
     private fun stopPostPlaybackWatcher() {
         postPlaybackWatcherRunnable?.let { mainHandler.removeCallbacks(it) }
         postPlaybackWatcherRunnable = null
+    }
+
+    // PlayerView shows its controls with no timeout while the player is
+    // starting or paused, and only restarts the timeout if they have finished
+    // fading in when playback begins. When playback starts quicker than that,
+    // they stay up until the next key press. So: playing, with no input for a
+    // few seconds, means hide them. (No window focus = the CC/settings popup
+    // is open; leave the controls alone then.)
+    private fun hideStuckControls() {
+        val exoPlayer = player ?: return
+        if (!exoPlayer.isPlaying || !hasWindowFocus() || !playerView.isControllerFullyVisible) return
+        if (SystemClock.elapsedRealtime() - lastInputAt >= CONTROLS_IDLE_MS) playerView.hideController()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        lastInputAt = SystemClock.elapsedRealtime()
+        return super.dispatchTouchEvent(event)
     }
 
     private fun checkForPostPlayback() {
@@ -772,6 +794,7 @@ class PlayerActivity : AppCompatActivity() {
     // (CC, etc.); while one of them is focused, Left/Right navigate between
     // buttons as before.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        lastInputAt = SystemClock.elapsedRealtime()
         val code = event.keyCode
         val isHorizontal = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
         if (isHorizontal && player != null && upNextCard.visibility != View.VISIBLE) {
@@ -827,6 +850,7 @@ class PlayerActivity : AppCompatActivity() {
         private const val UP_NEXT_TRIGGER_SECONDS = 15
         private const val UP_NEXT_COUNTDOWN_SECONDS = 10
         private const val POST_PLAYBACK_POLL_MS = 1000L
+        private const val CONTROLS_IDLE_MS = 5000L
         private const val SESSION_INTERVAL_MS = 4000L
 
         const val EXTRA_SERVER_BASE_URL = "server_base_url"

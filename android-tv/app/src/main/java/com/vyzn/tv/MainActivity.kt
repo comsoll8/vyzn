@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.net.http.SslError
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -22,6 +23,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
@@ -53,6 +55,7 @@ class MainActivity : AppCompatActivity() {
 
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var lastExitPressAt = 0L
 
     private val prefs by lazy { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
@@ -245,9 +248,12 @@ class MainActivity : AppCompatActivity() {
     // (Movie Detail, the player, Settings, Control Center, ...) opens, and
     // closes it on a back/swipe gesture — see app.js's enterOverlay()/
     // exitOverlay(). WebView.goBack() operates on that same HTML5 History
-    // API, pushState entries included, so wiring Android's Back button
-    // straight to it is exactly correct: Back closes whatever's open,
-    // screen by screen, before finally exiting the app.
+    // API, pushState entries included.
+    //
+    // The page itself decides what "one screen back" means (app.js's
+    // vyznHandleBack(): close a menu, a detail page, return to Home...) and
+    // answers false only when there is nothing left to go back to. Servers
+    // that don't have that function yet get plain history navigation.
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -263,14 +269,37 @@ class MainActivity : AppCompatActivity() {
                     customViewCallback?.onCustomViewHidden()
                     return
                 }
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                if (errorContainer.visibility == View.VISIBLE) {
+                    exitOnSecondPress()
+                    return
+                }
+                webView.evaluateJavascript(
+                    "(function(){return window.vyznHandleBack ? !!window.vyznHandleBack() : null;})()"
+                ) { handled ->
+                    when {
+                        handled == "true" -> Unit
+                        handled == "false" -> exitOnSecondPress()
+                        webView.canGoBack() -> webView.goBack()
+                        else -> exitOnSecondPress()
+                    }
                 }
             }
         })
+    }
+
+    // Leaves the app only on a second Back press, by moving it to the
+    // background. The back callback must stay enabled: this Activity can
+    // outlive the exit, and with the callback disabled every later Back press
+    // would go straight to the TV's home screen, whatever page was open.
+    private fun exitOnSecondPress() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastExitPressAt < EXIT_PRESS_WINDOW_MS) {
+            lastExitPressAt = 0L
+            moveTaskToBack(true)
+        } else {
+            lastExitPressAt = now
+            Toast.makeText(this, R.string.press_back_again, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean {
@@ -352,6 +381,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val PREFS_NAME = "vyzn_prefs"
+        private const val EXIT_PRESS_WINDOW_MS = 2500L
         private const val PREF_SERVER_URL = "server_url"
     }
 }

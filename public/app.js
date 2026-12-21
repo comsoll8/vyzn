@@ -328,7 +328,7 @@ const UP_NEXT_COUNTDOWN_SECONDS = 10;
 // stay up the whole time playback is paused — there's nothing to protect
 // the view of, and hiding them while paused just makes them hard to find.
 let controlsHideTimer = null;
-const CONTROLS_HIDE_DELAY_MS = 2000;
+const CONTROLS_HIDE_DELAY_MS = 3000;
 
 function showPlayerControls() {
   playerControlsEl.classList.add('force-visible');
@@ -358,13 +358,16 @@ function scheduleHideControls() {
   clearTimeout(controlsHideTimer);
   if (videoEl.paused) return; // resumed by the 'play' handler below
   controlsHideTimer = setTimeout(() => {
-    // Don't hide out from under an active scrub, or while a control
-    // actually has keyboard/D-pad focus (browsing the audio-track picker
-    // shouldn't vanish mid-navigation) — just check back shortly instead.
-    if (isSeeking || playerControlsEl.contains(document.activeElement)) {
+    // Don't hide out from under an active scrub or the audio-track picker —
+    // just check back shortly instead. Focus on any other control doesn't
+    // count: showPlayerControls() always focuses Play/Pause, so waiting for
+    // focus to leave would keep the controls up forever. Every key press
+    // restarts this timer, so moving between buttons never hides them.
+    if (isSeeking || document.activeElement === playerAudioSelectEl) {
       controlsHideTimer = setTimeout(scheduleHideControls, CONTROLS_HIDE_DELAY_MS);
       return;
     }
+    if (playerControlsEl.contains(document.activeElement)) document.activeElement.blur();
     playerControlsEl.classList.remove('force-visible');
     videoWrapEl.classList.add('cursor-hidden');
   }, CONTROLS_HIDE_DELAY_MS);
@@ -424,7 +427,61 @@ function exitOverlay(hideFn) {
   }
 }
 
-window.addEventListener('popstate', () => {
+// Detail pages opened from one another ("More Like This") share one history
+// entry, so remember the way here: Back on the TV returns to the previous
+// title instead of dropping all the way out to the shelves.
+let detailTrail = []; // [{ kind: 'movie' | 'show', id, item? }], current page last
+
+function noteDetailOpen(entry) {
+  const detailShowing = !movieDetailEl.classList.contains('hidden') || !showDetailEl.classList.contains('hidden');
+  if (!detailShowing) detailTrail = [];
+  const top = detailTrail[detailTrail.length - 1];
+  if (top && top.kind === entry.kind && top.id === entry.id) return;
+  detailTrail.push(entry);
+}
+
+// The Android app calls this for the remote's Back button (MainActivity.kt).
+// Goes back exactly one screen and returns true, or returns false when
+// already at Home with nothing open, where Back means leaving the app.
+window.vyznHandleBack = function vyznHandleBack() {
+  const showing = (el) => !!el && !el.classList.contains('hidden');
+  if (showing(document.getElementById('loginOverlay')) || showing(document.getElementById('setupOverlay'))) return false;
+  if (showing(avatarPickerEl)) { closeAvatarPicker(); return true; }
+  if (showing(profileGateEl)) return false;
+  if (showing(trailerModalEl)) { closeTrailer(); return true; }
+  if (showing(movieDetailMenuEl)) { closeMovieDetailMenu(); movieDetailMenuBtn.focus(); return true; }
+  if (showing(genrePillsEl)) { closeGenreFilter(); genreFilterBtn.focus(); return true; }
+  if (showing(unmatchedOverlayEl)) { closeUnmatched(); return true; }
+
+  const coveringDetail = [playerEl, controlCenterEl, appSwitcherOverlayEl, settingsOverlayEl, document.getElementById('adminOverlay')].some(showing);
+  const detailShowing = showing(movieDetailEl) || showing(showDetailEl);
+  if (detailShowing && !coveringDetail && detailTrail.length > 1) {
+    detailTrail.pop();
+    const prev = detailTrail[detailTrail.length - 1];
+    if (prev.kind === 'show') openShowDetail(prev.id);
+    else openMovieDetail(prev.item);
+    return true;
+  }
+  if (coveringDetail || detailShowing) { exitOverlay(hideAllOverlays); return true; }
+
+  if (state.query || searchWrapEl.classList.contains('open')) {
+    clearSearch();
+    closeSearch();
+    searchBtnEl.focus();
+    return true;
+  }
+  if (state.tab !== 'home') {
+    const homeBtn = document.querySelector('.tab-btn[data-tab="home"]');
+    homeBtn.click();
+    homeBtn.focus();
+    return true;
+  }
+  return false;
+};
+
+window.addEventListener('popstate', hideAllOverlays);
+
+function hideAllOverlays() {
   hideMovieDetailInternal();
   hideShowDetailInternal();
   hidePlayerInternal();
@@ -433,7 +490,7 @@ window.addEventListener('popstate', () => {
   hideControlCenterInternal();
   hideAppSwitcherInternal();
   if (window.hideAdminInternal) window.hideAdminInternal();
-});
+}
 
 // --- D-pad / remote-control spatial navigation ----------------------------
 // The browser only gives keyboard-tab ordering out of the box, which is
@@ -1836,7 +1893,7 @@ function episodeRow(ep) {
   row.className = 'episode-row';
   row.tabIndex = 0;
   row.addEventListener('click', () => {
-    hideShowDetailInternal();
+    leaveDetailForPlayer();
     openPlayer({
       id: ep.media_id,
       title: ep.title,
@@ -2005,7 +2062,9 @@ function findNextEpisodeToPlay(show) {
   return firstSeason && firstEp ? { season: firstSeason, ep: firstEp } : null;
 }
 
-async function openShowDetail(showId) {
+// `refresh` re-reads the page that's already open (after an episode has played
+// in the native player) without losing the chosen season, focus or scroll.
+async function openShowDetail(showId, { refresh = false } = {}) {
   stopThemeMusic();
   currentShowThemeUrl = null;
 
@@ -2013,6 +2072,11 @@ async function openShowDetail(showId) {
   const url = profileId ? `/api/shows/${showId}?profile_id=${profileId}` : `/api/shows/${showId}`;
   const show = await fetchJson(url);
   if (!show || !show.id) return;
+  if (refresh && (!state.currentShowDetail || state.currentShowDetail.id !== show.id)) return;
+  const keptScroll = refresh ? showDetailEl.scrollTop : 0;
+  const keptSeason = refresh ? Math.max(0, Array.from(seasonTabsEl.children).findIndex((b) => b.classList.contains('active'))) : 0;
+  const keptEpisode = refresh ? Array.from(episodeListEl.children).indexOf(document.activeElement) : -1;
+  noteDetailOpen({ kind: 'show', id: show.id });
   state.currentShowDetail = show;
 
   showDetailEl.scrollTop = 0;
@@ -2058,7 +2122,7 @@ async function openShowDetail(showId) {
       ? `▶ Resume ${label}${nextLeft ? ` · ${nextLeft} min left` : ''}`
       : `▶ Play ${label}`;
     showDetailPlayBtn.onclick = () => {
-      hideShowDetailInternal();
+      leaveDetailForPlayer();
       openPlayer({
         id: next.ep.media_id,
         title: next.ep.title,
@@ -2088,6 +2152,11 @@ async function openShowDetail(showId) {
 
   if (show.seasons.length > 0) renderSeasonEpisodes(show.seasons[0]);
   else episodeListEl.innerHTML = '<p class="empty-state">No episodes indexed yet.</p>';
+  if (refresh) {
+    if (keptSeason > 0 && seasonTabsEl.children[keptSeason]) seasonTabsEl.children[keptSeason].click();
+    if (keptEpisode >= 0 && episodeListEl.children[keptEpisode]) episodeListEl.children[keptEpisode].focus();
+    showDetailEl.scrollTop = keptScroll;
+  }
 
   showDetailEl.classList.remove('hidden');
   showDetailBackBtn.classList.remove('hidden');
@@ -2306,7 +2375,7 @@ async function markWatched(item) {
     setWatchedButtonState(true);
     movieDetailProgressWrapEl.classList.add('hidden');
     movieDetailPlayBtn.textContent = '▶ Play';
-    movieDetailPlayBtn.onclick = () => { hideMovieDetailInternal(); openPlayer({ ...item, position_seconds: 0 }); };
+    movieDetailPlayBtn.onclick = () => { leaveDetailForPlayer(); openPlayer({ ...item, position_seconds: 0 }); };
     movieDetailRestartBtn.classList.add('hidden');
     movieDetailRemoveProgressBtn.classList.add('hidden');
     movieDetailMenuBtn.classList.add('hidden');
@@ -2329,7 +2398,7 @@ async function unmarkWatched(item) {
     setWatchedButtonState(false);
     movieDetailProgressWrapEl.classList.add('hidden');
     movieDetailPlayBtn.textContent = '▶ Play';
-    movieDetailPlayBtn.onclick = () => { hideMovieDetailInternal(); openPlayer({ ...item, position_seconds: 0 }); };
+    movieDetailPlayBtn.onclick = () => { leaveDetailForPlayer(); openPlayer({ ...item, position_seconds: 0 }); };
     movieDetailRestartBtn.classList.add('hidden');
     movieDetailRemoveProgressBtn.classList.add('hidden');
     movieDetailMenuBtn.classList.add('hidden');
@@ -2371,6 +2440,7 @@ async function setWatchlist(btn, item, itemType, add) {
 // in genres/cast/crew/similar once GET /api/library/:id/details resolves,
 // so the page never sits on a blank screen waiting on TMDB.
 async function openMovieDetail(item, { forceRefresh = false } = {}) {
+  noteDetailOpen({ kind: 'movie', id: item.id, item });
   state.currentDetailItem = item;
 
   movieDetailEl.scrollTop = 0;
@@ -2421,7 +2491,7 @@ async function openMovieDetail(item, { forceRefresh = false } = {}) {
   renderFileInfo(movieDetailFileInfoEl, item);
   applyRemoteDetailMode();
 
-  movieDetailPlayBtn.onclick = () => { hideMovieDetailInternal(); openPlayer(item); };
+  movieDetailPlayBtn.onclick = () => { leaveDetailForPlayer(); openPlayer(item); };
   movieDetailWatchedBtn.onclick = () => {
     if (movieDetailWatchedBtn.classList.contains('active')) unmarkWatched(item);
     else markWatched(item);
@@ -2435,7 +2505,7 @@ async function openMovieDetail(item, { forceRefresh = false } = {}) {
     closeMovieDetailMenu();
     if (!state.profile) return;
     await deleteProgress(item);
-    hideMovieDetailInternal();
+    leaveDetailForPlayer();
     openPlayer({ ...item, position_seconds: 0 });
   };
 
@@ -2448,7 +2518,7 @@ async function openMovieDetail(item, { forceRefresh = false } = {}) {
     // session gives the item progress again.
     movieDetailProgressWrapEl.classList.add('hidden');
     movieDetailPlayBtn.textContent = '▶ Play';
-    movieDetailPlayBtn.onclick = () => { hideMovieDetailInternal(); openPlayer({ ...item, position_seconds: 0 }); };
+    movieDetailPlayBtn.onclick = () => { leaveDetailForPlayer(); openPlayer({ ...item, position_seconds: 0 }); };
     movieDetailRestartBtn.classList.add('hidden');
     movieDetailRemoveProgressBtn.classList.add('hidden');
     movieDetailMenuBtn.classList.add('hidden');
@@ -2503,7 +2573,7 @@ async function openMovieDetail(item, { forceRefresh = false } = {}) {
       // only joined in on the Continue Watching endpoint), so without this
       // "Resume" would restart from the beginning instead of seeking.
       const resumeItem = { ...item, position_seconds: details.progress.position_seconds };
-      movieDetailPlayBtn.onclick = () => { hideMovieDetailInternal(); openPlayer(resumeItem); };
+      movieDetailPlayBtn.onclick = () => { leaveDetailForPlayer(); openPlayer(resumeItem); };
       movieDetailRestartBtn.classList.remove('hidden');
       movieDetailRemoveProgressBtn.classList.remove('hidden');
       movieDetailMenuBtn.classList.remove('hidden');
@@ -3048,6 +3118,28 @@ async function switchAudioTrack(index) {
   }
 }
 
+// Whether playback will be handed to the Android app's own player.
+function usesNativePlayer() {
+  const app = window.VyznNativePlayer;
+  if (!app || typeof app.play !== 'function') return false;
+  if (state.server && typeof app.supportsRemote !== 'function') return false;
+  return !(window.VyznAuth && window.VyznAuth.authRequired()) || typeof app.supportsAuth === 'function';
+}
+
+// Playing from a detail page. The native player is a separate screen on top
+// of this one, so the page stays open underneath and Back returns to it; the
+// in-page player takes the page's place.
+let nativePlayFromDetail = false;
+function leaveDetailForPlayer() {
+  if (usesNativePlayer()) {
+    nativePlayFromDetail = true;
+    stopThemeMusic();
+    return;
+  }
+  hideMovieDetailInternal();
+  hideShowDetailInternal();
+}
+
 async function openPlayer(item) {
   // Titles from a linked server play through the in-page player (never the
   // native one, which talks to this server's own files and progress).
@@ -3070,9 +3162,7 @@ async function openPlayer(item) {
   // in-page player below until the app is updated.
   // Titles from a linked server use the native player only when this app
   // build knows how to (an older build would play the wrong local item).
-  const nativeOk = (!item._remote || (window.VyznNativePlayer && typeof window.VyznNativePlayer.supportsRemote === 'function')) && window.VyznNativePlayer && typeof window.VyznNativePlayer.play === 'function'
-    && (!(window.VyznAuth && window.VyznAuth.authRequired()) || typeof window.VyznNativePlayer.supportsAuth === 'function');
-  if (nativeOk) {
+  if (usesNativePlayer()) {
     // The native player reports progress by id only, so leave the server a
     // snapshot of the title first (what Continue Watching draws from).
     const knownDuration = item.duration_sec || item.duration_seconds;
@@ -3156,6 +3246,14 @@ async function openPlayer(item) {
 // no-op everywhere else, since nothing calls it outside the TV app.
 window.vyznNativePlaybackEnded = function vyznNativePlaybackEnded() {
   if (state.tab === 'home') renderHome();
+  if (!nativePlayFromDetail) return;
+  nativePlayFromDetail = false;
+  // Update Resume / progress on the page we came back to. Slightly delayed:
+  // the player sends its final position just after this screen reappears.
+  setTimeout(() => {
+    if (state.currentShowDetail) openShowDetail(state.currentShowDetail.id, { refresh: true });
+    else if (state.currentDetailItem) openMovieDetail(state.currentDetailItem);
+  }, 1000);
 };
 
 function hidePlayerInternal() {
